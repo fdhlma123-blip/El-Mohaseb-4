@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.util.ScrollableDialogBody
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,6 +29,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +62,7 @@ fun InfoDialog(title: String, text: String, onDismiss: () -> Unit) {
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title, fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-    text = { Text(text, fontSize = 14.sp) },
+    text = { ScrollableDialogBody { Text(text, fontSize = 14.sp) }},
     confirmButton = { TextButton(onClick = onDismiss) { Text("موافق", fontWeight = FontWeight.Bold) } }
   )
 }
@@ -80,7 +82,7 @@ fun SimpleTextSettingDialog(
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title, fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-    text = {
+    text = { ScrollableDialogBody {
       OutlinedTextField(
         value = value,
         onValueChange = { value = it },
@@ -88,7 +90,7 @@ fun SimpleTextSettingDialog(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         modifier = Modifier.fillMaxWidth()
       )
-    },
+    }},
     confirmButton = {
       TextButton(onClick = {
         val error = validate(value.trim())
@@ -114,7 +116,7 @@ fun ToggleSettingDialog(
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(title, fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-    text = {
+    text = { ScrollableDialogBody {
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -123,7 +125,7 @@ fun ToggleSettingDialog(
         Text(description, fontSize = 14.sp, modifier = Modifier.weight(1f))
         Switch(checked = enabled, onCheckedChange = { enabled = it })
       }
-    },
+    }},
     confirmButton = {
       TextButton(onClick = {
         viewModel.saveSettings(mapOf(key to enabled.toString())) { onDismiss() }
@@ -198,7 +200,7 @@ fun SecurityDialog(settings: List<AppSettingEntity>, viewModel: AccountingViewMo
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text("الرمز السري للتطبيق", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-    text = {
+    text = { ScrollableDialogBody {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
           if (existingHash.isBlank()) "لا يوجد رمز سري حاليًا. عيّن رمزًا من 4 إلى 12 رقمًا ليُطلب عند فتح التطبيق."
@@ -224,7 +226,7 @@ fun SecurityDialog(settings: List<AppSettingEntity>, viewModel: AccountingViewMo
           visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
         )
       }
-    },
+    }},
     confirmButton = {
       TextButton(onClick = {
         when {
@@ -255,13 +257,13 @@ fun BackupDialog(onBackup: () -> Unit, onRestore: () -> Unit, onDismiss: () -> U
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text("النسخ الاحتياطي", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-    text = {
+    text = { ScrollableDialogBody {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("تُحفظ النسخة كملف واحد يمكنك وضعه في الذاكرة أو جوجل درايف أو أي موقع تختاره.", fontSize = 13.sp)
         Button(onClick = { onDismiss(); onBackup() }, modifier = Modifier.fillMaxWidth()) { Text("إنشاء نسخة احتياطية الآن") }
         OutlinedButton(onClick = { onDismiss(); onRestore() }, modifier = Modifier.fillMaxWidth()) { Text("استرجاع من نسخة") }
       }
-    },
+    }},
     confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
   )
 }
@@ -358,5 +360,68 @@ fun ThermalPrinterDialog(settings: List<AppSettingEntity>, viewModel: Accounting
       }) { Text("موافق", fontWeight = FontWeight.Bold) }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+  )
+}
+
+
+@Composable
+fun UsersDialog(viewModel: AccountingViewModel, onDismiss: () -> Unit) {
+  val users by viewModel.allUsers.collectAsState()
+  val current by viewModel.currentUser.collectAsState()
+  var name by remember { mutableStateOf("") }
+  var pin by remember { mutableStateOf("") }
+  var role by remember { mutableStateOf(if (users.isEmpty()) "ADMIN" else "ACCOUNTANT") }
+  var roleMenu by remember { mutableStateOf(false) }
+  fun roleLabel(r: String) = when (r) {
+    "ADMIN" -> "مدير (كل الصلاحيات)"
+    "ACCOUNTANT" -> "محاسب (إدخال وتعديل، بدون إعدادات)"
+    else -> "مشاهد (عرض فقط)"
+  }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("المستخدمون والصلاحيات", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
+    text = {
+      Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+          if (users.isEmpty()) "لا يوجد مستخدمون. أضف مديرًا أولًا؛ بعدها يُطلب تسجيل الدخول عند فتح التطبيق."
+          else "المسجّل الآن: ${current?.name ?: "—"}",
+          fontSize = 12.5.sp, color = Color(0xFF475569)
+        )
+        users.forEach { user ->
+          Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(user.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+              Text(roleLabel(user.role), fontSize = 11.5.sp, color = Color(0xFF64748B))
+            }
+            IconButton(onClick = { viewModel.deleteUser(user) }, modifier = Modifier.size(32.dp)) {
+              Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color.Red, modifier = Modifier.size(18.dp))
+            }
+          }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("اسم المستخدم") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+          value = pin, onValueChange = { pin = it.filter { c -> c.isDigit() }.take(12) },
+          label = { Text("الرمز السري (4 أرقام فأكثر)") }, singleLine = true,
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+          visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+        )
+        androidx.compose.foundation.layout.Box {
+          OutlinedButton(onClick = { if (users.isNotEmpty()) roleMenu = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(roleLabel(role), fontSize = 12.sp)
+          }
+          androidx.compose.material3.DropdownMenu(expanded = roleMenu, onDismissRequest = { roleMenu = false }) {
+            listOf("ADMIN", "ACCOUNTANT", "VIEWER").forEach { r ->
+              androidx.compose.material3.DropdownMenuItem(text = { Text(roleLabel(r)) }, onClick = { role = r; roleMenu = false })
+            }
+          }
+        }
+        Button(
+          onClick = { viewModel.addUser(name, pin, role) { name = ""; pin = "" } },
+          modifier = Modifier.fillMaxWidth()
+        ) { Text("إضافة مستخدم") }
+      }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق", fontWeight = FontWeight.Bold) } }
   )
 }

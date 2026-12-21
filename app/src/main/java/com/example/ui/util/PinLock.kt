@@ -69,3 +69,63 @@ fun PinLockScreen(expectedHash: String, onUnlocked: () -> Unit) {
     ) { Text("دخول") }
   }
 }
+
+
+@Composable
+fun UserLoginScreen(
+  users: List<com.example.data.model.UserEntity>,
+  onLogin: (com.example.data.model.UserEntity, String) -> Boolean
+) {
+  var selected by remember { mutableStateOf(users.firstOrNull()) }
+  var pin by remember { mutableStateOf("") }
+  var error by remember { mutableStateOf(false) }
+  Column(
+    modifier = Modifier.fillMaxSize().padding(32.dp),
+    verticalArrangement = Arrangement.Center,
+    horizontalAlignment = Alignment.CenterHorizontally
+  ) {
+    Text("المحاسب", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue)
+    Spacer(modifier = Modifier.height(8.dp))
+    Text("سجّل الدخول", fontSize = 14.sp, color = Color(0xFF475569))
+    Spacer(modifier = Modifier.height(16.dp))
+    users.forEach { user ->
+      val isSelected = user.id == selected?.id
+      androidx.compose.material3.OutlinedButton(
+        onClick = { selected = user; pin = ""; error = false },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        colors = if (isSelected) androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+          containerColor = Color(0xFFE3F2FD)
+        ) else androidx.compose.material3.ButtonDefaults.outlinedButtonColors()
+      ) {
+        val roleLabel = when (user.role) {
+          "ADMIN" -> "مدير"
+          "ACCOUNTANT" -> "محاسب"
+          else -> "مشاهد"
+        }
+        Text(user.name + "  (" + roleLabel + ")", fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+      }
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+    OutlinedTextField(
+      value = pin,
+      onValueChange = { pin = it.filter { c -> c.isDigit() }.take(12); error = false },
+      label = { Text("الرمز السري") },
+      singleLine = true,
+      isError = error,
+      visualTransformation = PasswordVisualTransformation(),
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+      modifier = Modifier.fillMaxWidth()
+    )
+    if (error) {
+      Text("الرمز غير صحيح", color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+    Spacer(modifier = Modifier.height(16.dp))
+    Button(
+      onClick = {
+        val user = selected
+        if (user == null || !onLogin(user, pin)) { error = true; pin = "" }
+      },
+      modifier = Modifier.fillMaxWidth()
+    ) { Text("دخول") }
+  }
+}

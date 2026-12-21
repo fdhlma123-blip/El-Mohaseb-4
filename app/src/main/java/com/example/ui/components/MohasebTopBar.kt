@@ -34,7 +34,9 @@ fun MohasebTopBar(
   title: String = "محاسب سوفت",
   onMenuClick: () -> Unit,
   onNotificationClick: () -> Unit,
-  onShareClick: () -> Unit
+  onShareClick: () -> Unit,
+  badgeCount: Int = 0,
+  showMenu: Boolean = true
 ) {
   CenterAlignedTopAppBar(
     title = {
@@ -48,7 +50,7 @@ fun MohasebTopBar(
       )
     },
     navigationIcon = {
-      IconButton(
+      if (showMenu) IconButton(
         onClick = onMenuClick,
         modifier = Modifier.testTag("drawer_menu_button")
       ) {
@@ -77,11 +79,13 @@ fun MohasebTopBar(
       ) {
         BadgedBox(
           badge = {
-            Badge(
-              containerColor = Color.Red,
-              contentColor = Color.White
-            ) {
-              Text("2", fontSize = 10.sp)
+            if (badgeCount > 0) {
+              Badge(
+                containerColor = Color.Red,
+                contentColor = Color.White
+              ) {
+                Text(badgeCount.toString(), fontSize = 10.sp)
+              }
             }
           }
         ) {

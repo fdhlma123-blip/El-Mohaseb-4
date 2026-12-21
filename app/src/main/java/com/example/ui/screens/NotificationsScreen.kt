@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.util.stringSetting
+import com.example.ui.util.ScrollableDialogBody
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -75,6 +77,15 @@ fun NotificationsScreen(
   // Overdue balances: every account that still carries a positive balance is a pending collection.
   val appSettings by viewModel.allSettings.collectAsState()
   val showBalances = appSettings.boolSetting(SettingKeys.NOTIFY_BALANCES, true)
+  val allItems by viewModel.allItems.collectAsState()
+  val lowStockThreshold = appSettings.stringSetting("low_stock_threshold").replace(',', '.').toDoubleOrNull() ?: 5.0
+  val stockAlerts = allItems.filter { it.currentStock <= lowStockThreshold }
+  val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ENGLISH)
+  val todayMillis = runCatching { dateFormat.parse(viewModel.todayFormatted)?.time }.getOrNull() ?: 0L
+  val expiryAlerts = allItems.mapNotNull { itm ->
+    val millis = if (itm.expiryDate.isBlank()) null else runCatching { dateFormat.parse(itm.expiryDate.trim())?.time }.getOrNull()
+    if (millis == null) null else itm to ((millis - todayMillis) / 86400000L)
+  }.filter { it.second <= 30L }.sortedBy { it.second }
   val openBalances = if (showBalances) accounts.filter { it.parentCategory == "العملاء" && it.balance > 0.0 } else emptyList()
 
   Scaffold(
@@ -111,7 +122,7 @@ fun NotificationsScreen(
         .padding(12.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-      if (reminders.isEmpty() && openBalances.isEmpty()) {
+      if (reminders.isEmpty() && openBalances.isEmpty() && stockAlerts.isEmpty() && expiryAlerts.isEmpty()) {
         item {
           Box(modifier = Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
             Text("لا توجد تنبيهات حالياً", color = Color(0xFF64748B), fontSize = 14.sp)
@@ -195,6 +206,55 @@ fun NotificationsScreen(
         }
       }
 
+      if (stockAlerts.isNotEmpty()) {
+        item {
+          Text("أصناف منخفضة المخزون", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF475569), modifier = Modifier.padding(top = 6.dp))
+        }
+        items(stockAlerts) { itm ->
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0))
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(14.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(itm.name, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, modifier = Modifier.weight(1f), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+              Text("المتاح: %,.1f %s".format(itm.currentStock, itm.unit), fontSize = 12.sp, color = Color(0xFFE65100))
+            }
+          }
+        }
+      }
+
+      if (expiryAlerts.isNotEmpty()) {
+        item {
+          Text("أصناف قريبة الانتهاء", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF475569), modifier = Modifier.padding(top = 6.dp))
+        }
+        items(expiryAlerts) { (itm, days) ->
+          Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(14.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              Text(itm.name, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, modifier = Modifier.weight(1f), maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+              Text(
+                if (days < 0) "منتهي منذ ${-days} يوم" else "ينتهي بعد $days يوم",
+                fontSize = 12.sp, color = Color(0xFFC62828)
+              )
+            }
+          }
+        }
+      }
+
       if (openBalances.isNotEmpty()) {
         item {
           Text("أرصدة عملاء مستحقة", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF475569), modifier = Modifier.padding(top = 6.dp))
@@ -245,7 +305,7 @@ fun NotificationsScreen(
     AlertDialog(
       onDismissRequest = { showAddDialog = false },
       title = { Text("إضافة تنبيه جديد", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("الإسم أو موضوع التنبيه") }, modifier = Modifier.fillMaxWidth())
           Spacer(modifier = Modifier.height(8.dp))
@@ -258,7 +318,7 @@ fun NotificationsScreen(
           Spacer(modifier = Modifier.height(8.dp))
           OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("ملاحظة") }, modifier = Modifier.fillMaxWidth())
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {

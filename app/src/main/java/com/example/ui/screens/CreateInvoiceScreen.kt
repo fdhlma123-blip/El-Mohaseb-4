@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.util.ScrollableDialogBody
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -640,7 +641,7 @@ fun CreateInvoiceScreen(
           color = MohasebPrimaryBlue
         )
       },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           Text("ابحث عن الصنف بالاسم أو الرمز:", fontSize = 12.sp, color = Color.Gray)
           Spacer(modifier = Modifier.height(4.dp))
@@ -746,7 +747,7 @@ fun CreateInvoiceScreen(
             Text("%,.0f".format(lineTotal), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = MohasebPrimaryBlue)
           }
         }
-      },
+      }},
       confirmButton = {
         Button(
           onClick = {
@@ -791,7 +792,7 @@ fun CreateInvoiceScreen(
     AlertDialog(
       onDismissRequest = { showFinancialAdjustDialog = false },
       title = { Text("الخصم والضريبة والدفعات", fontWeight = FontWeight.Bold) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           OutlinedTextField(
             value = discountInput,
@@ -821,7 +822,7 @@ fun CreateInvoiceScreen(
             modifier = Modifier.fillMaxWidth()
           )
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -848,7 +849,7 @@ fun CreateInvoiceScreen(
     AlertDialog(
       onDismissRequest = { showSaveConfirmDialog = false },
       title = { Text("حفظ", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
-      text = { Text("هل تريد حفظ هذه الفاتورة في السجلات؟", fontSize = 15.sp) },
+      text = { ScrollableDialogBody { Text("هل تريد حفظ هذه الفاتورة في السجلات؟", fontSize = 15.sp) }},
       confirmButton = {
         TextButton(
           onClick = {

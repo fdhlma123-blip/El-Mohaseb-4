@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.ui.util.UserLoginScreen
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,7 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import com.example.ui.util.LocalAppWindow
 import com.example.ui.util.PinLockScreen
+import com.example.ui.util.rememberAppWindow
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
@@ -121,11 +124,17 @@ class MainActivity : ComponentActivity() {
     setContent {
       MohasebSoftTheme {
         // Enforce RTL layout direction for natural Arabic experience
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        CompositionLocalProvider(
+          LocalLayoutDirection provides LayoutDirection.Rtl,
+          LocalAppWindow provides rememberAppWindow()
+        ) {
           MohasebAppNavigation(
             viewModel = viewModel,
-            onBackupRequested = { startBackup() },
-            onRestoreRequested = { restoreLauncher.launch(arrayOf("*/*")) },
+            onBackupRequested = { if (viewModel.isAdmin()) startBackup() else viewModel.showMessage("النسخ الاحتياطي للمدير فقط") },
+            onRestoreRequested = {
+              if (viewModel.isAdmin()) restoreLauncher.launch(arrayOf("*/*"))
+              else viewModel.showMessage("الاستعادة للمدير فقط")
+            },
             onExitRequested = { finishAffinity() }
           )
         }
@@ -142,11 +151,18 @@ fun MohasebAppNavigation(
   onExitRequested: () -> Unit = {}
 ) {
   val startupPin by viewModel.startupPinHash.collectAsState()
+  val startupUsers by viewModel.startupUsers.collectAsState()
+  val signedIn by viewModel.currentUser.collectAsState()
   var unlocked by remember { mutableStateOf(false) }
   val pin = startupPin
+  val users = startupUsers
   when {
-    pin == null -> Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F7FB)))
-    pin.isNotBlank() && !unlocked -> PinLockScreen(expectedHash = pin, onUnlocked = { unlocked = true })
+    pin == null || users == null -> Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F7FB)))
+    // Accounts exist: sign in with a user. Otherwise fall back to the optional single app PIN.
+    users.isNotEmpty() && signedIn == null ->
+      UserLoginScreen(users = users, onLogin = { user, code -> viewModel.login(user, code) })
+    users.isEmpty() && pin.isNotBlank() && !unlocked ->
+      PinLockScreen(expectedHash = pin, onUnlocked = { unlocked = true })
     else -> MohasebAppContent(viewModel, onBackupRequested, onRestoreRequested, onExitRequested)
   }
 }
@@ -194,7 +210,7 @@ fun MohasebAppContent(
     Box(
       modifier = Modifier
         .fillMaxSize()
-        .widthIn(max = 680.dp)
+        .widthIn(max = LocalAppWindow.current.maxContentWidth)
     ) {
       when (val screen = currentScreen) {
     is NavDestination.Dashboard -> {
@@ -219,7 +235,10 @@ fun MohasebAppContent(
         onNavigateToWarehouseOps = { op -> navigateTo(NavDestination.WarehouseOps(op)) },
         onNavigateToCurrencies = { navigateTo(NavDestination.Currencies) },
         onNavigateToReports = { r -> navigateTo(NavDestination.Reports(r)) },
-        onNavigateToSettings = { navigateTo(NavDestination.Settings) },
+        onNavigateToSettings = {
+          if (viewModel.isAdmin()) navigateTo(NavDestination.Settings)
+          else viewModel.showMessage("الإعدادات للمدير فقط")
+        },
         onNavigateToNotifications = { navigateTo(NavDestination.Notifications) },
         onNavigateToDocuments = { t -> navigateTo(NavDestination.DocumentList(t)) },
         onBackupRequested = onBackupRequested,

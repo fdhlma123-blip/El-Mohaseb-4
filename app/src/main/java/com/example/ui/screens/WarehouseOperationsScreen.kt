@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.util.ScrollableDialogBody
 import com.example.data.repository.OperationLineRequest
 import com.example.data.model.ItemEntity
 import androidx.compose.runtime.mutableStateListOf
@@ -423,7 +424,7 @@ fun WarehouseOperationsScreen(
     AlertDialog(
       onDismissRequest = { selectedOpForDetails = null },
       title = { Text("${op.operationType} #${op.operationNumber}", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text("المخزن: ${op.warehouseName}", fontSize = 13.5.sp)
           if (op.targetWarehouseName.isNotBlank()) Text("إلى مخزن: ${op.targetWarehouseName}", fontSize = 13.5.sp)
@@ -436,7 +437,7 @@ fun WarehouseOperationsScreen(
           }
           if (op.notes.isNotBlank()) Text("ملاحظات: ${op.notes}", fontSize = 12.sp, color = Color.Gray)
         }
-      },
+      }},
       confirmButton = {
         Button(
           onClick = {
@@ -463,7 +464,7 @@ fun WarehouseOperationsScreen(
     AlertDialog(
       onDismissRequest = { opToDelete = null },
       title = { Text("تأكيد الحذف", fontWeight = FontWeight.Bold, color = Color(0xFFC62828)) },
-      text = { Text("هل تريد حذف العملية المخزنية #${op.operationNumber} (${op.operationType}) من قاعدة البيانات؟") },
+      text = { ScrollableDialogBody { Text("هل تريد حذف العملية المخزنية #${op.operationNumber} (${op.operationType}) من قاعدة البيانات؟") }},
       confirmButton = {
         Button(
           onClick = {

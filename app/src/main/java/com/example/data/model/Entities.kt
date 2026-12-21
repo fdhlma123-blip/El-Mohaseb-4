@@ -158,3 +158,12 @@ data class WarehouseOperationLineEntity(
   val targetDelta: Double, // change applied to the target warehouse (transfers only)
   val unitCost: Double
 )
+
+
+@Entity(tableName = "app_users")
+data class UserEntity(
+  @PrimaryKey(autoGenerate = true) val id: Long = 0,
+  val name: String,
+  val pinHash: String,
+  val role: String // "ADMIN" (مدير) / "ACCOUNTANT" (محاسب) / "VIEWER" (مشاهد)
+)

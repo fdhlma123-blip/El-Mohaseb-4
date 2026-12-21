@@ -10,6 +10,8 @@ import com.example.data.model.InvoiceEntity
 import com.example.data.model.InvoiceItemEntity
 import com.example.data.model.JournalEntryEntity
 import com.example.data.model.ReminderEntity
+import com.example.data.model.UserEntity
+import com.example.ui.util.PinHasher
 import com.example.data.model.WarehouseOperationLineEntity
 import com.example.data.model.WarehouseStockEntity
 import com.example.data.repository.OperationLineRequest
@@ -55,6 +57,83 @@ class AccountingViewModel(private val repository: AccountingRepository) : ViewMo
       runCatching { repository.saveSettings(mapOf("active_currency" to curr)) }
         .onSuccess { _activeCurrency.value = curr }
         .onFailure { showMessage(it.message ?: "تعذر حفظ العملة النشطة") }
+    }
+  }
+
+  // Users & roles. With no users the app behaves as a single-user app (full access).
+  private val _startupUsers = MutableStateFlow<List<UserEntity>?>(null)
+  val startupUsers: StateFlow<List<UserEntity>?> = _startupUsers
+  private val _currentUser = MutableStateFlow<UserEntity?>(null)
+  val currentUser: StateFlow<UserEntity?> = _currentUser
+
+  init {
+    viewModelScope.launch {
+      repository.allUsers.collect { users ->
+        if (_startupUsers.value == null) _startupUsers.value = users
+        // Keep the signed-in user's record in sync (e.g. if it was deleted).
+        val signedIn = _currentUser.value
+        if (signedIn != null && users.none { it.id == signedIn.id }) _currentUser.value = null
+      }
+    }
+  }
+
+  fun isAdmin(): Boolean = _currentUser.value?.let { it.role == "ADMIN" } ?: true
+  fun canWrite(): Boolean = _currentUser.value?.let { it.role != "VIEWER" } ?: true
+
+  private fun denyIfReadOnly(): Boolean {
+    if (!canWrite()) {
+      showMessage("حسابك للعرض فقط ولا يملك صلاحية التعديل")
+      return true
+    }
+    return false
+  }
+
+  private fun denyIfNotAdmin(): Boolean {
+    if (!isAdmin()) {
+      showMessage("هذه العملية للمدير فقط")
+      return true
+    }
+    return false
+  }
+
+  fun login(user: UserEntity, pin: String): Boolean {
+    val ok = PinHasher.hash(pin) == user.pinHash
+    if (ok) _currentUser.value = user
+    return ok
+  }
+
+  val allUsers: StateFlow<List<UserEntity>> = repository.allUsers.stateIn(
+    scope = viewModelScope,
+    started = SharingStarted.WhileSubscribed(5000),
+    initialValue = emptyList()
+  )
+
+  fun addUser(name: String, pin: String, role: String, onSuccess: () -> Unit = {}) {
+    if (denyIfNotAdmin()) return
+    if (pin.length < 4) {
+      showMessage("الرمز السري يجب ألا يقل عن 4 أرقام")
+      return
+    }
+    viewModelScope.launch {
+      runCatching { repository.addUser(UserEntity(name = name, pinHash = PinHasher.hash(pin), role = role)) }
+        .onSuccess { id ->
+          // Creating the first user signs that administrator in so the current session keeps full access.
+          if (_currentUser.value == null && role == "ADMIN") {
+            _currentUser.value = UserEntity(id = id, name = name.trim(), pinHash = PinHasher.hash(pin), role = role)
+          }
+          showMessage("تمت إضافة المستخدم: ${name.trim()}")
+          onSuccess()
+        }
+        .onFailure { showMessage(it.message ?: "تعذر إضافة المستخدم") }
+    }
+  }
+
+  fun deleteUser(user: UserEntity) {
+    if (denyIfNotAdmin()) return
+    viewModelScope.launch {
+      runCatching { repository.deleteUser(user) }
+        .onSuccess { showMessage("تم حذف المستخدم: ${user.name}") }
+        .onFailure { showMessage(it.message ?: "تعذر حذف المستخدم") }
     }
   }
 
@@ -156,6 +235,7 @@ class AccountingViewModel(private val repository: AccountingRepository) : ViewMo
   )
 
   fun saveSettings(settings: Map<String, String>, onSuccess: () -> Unit = {}) {
+    if (denyIfNotAdmin()) return
     if (settings.keys.any { it.isBlank() }) {
       showMessage("تعذر حفظ إعداد غير صالح")
       return
@@ -189,6 +269,7 @@ class AccountingViewModel(private val repository: AccountingRepository) : ViewMo
     onSuccess: () -> Unit = {},
     action: suspend () -> Unit
   ) {
+    if (denyIfReadOnly()) return
     viewModelScope.launch {
       runCatching { action() }
         .onSuccess {
@@ -232,6 +313,7 @@ class AccountingViewModel(private val repository: AccountingRepository) : ViewMo
     editing: InvoiceEntity? = null,
     onSuccess: () -> Unit
   ) {
+    if (denyIfReadOnly()) return
     if (type !in listOf("SALE", "PURCHASE", "QUOTE", "PURCHASE_ORDER")) {
       showMessage("نوع الفاتورة غير صحيح")
       return
@@ -314,6 +396,7 @@ class AccountingViewModel(private val repository: AccountingRepository) : ViewMo
     notes: String,
     onSuccess: () -> Unit
   ) {
+    if (denyIfReadOnly()) return
     if (!amount.isFinite() || amount <= 0.0) {
       showMessage("يجب أن تكون قيمة السند أكبر من صفر")
       return
@@ -342,6 +425,7 @@ class AccountingViewModel(private val repository: AccountingRepository) : ViewMo
   }
 
   fun updateVoucher(voucher: VoucherEntity, onSuccess: () -> Unit = {}) {
+    if (denyIfReadOnly()) return
     viewModelScope.launch {
       runCatching { repository.updateVoucher(voucher) }
         .onSuccess {
@@ -591,6 +675,7 @@ class AccountingViewModel(private val repository: AccountingRepository) : ViewMo
     }
 
   fun toggleReminderDone(reminder: ReminderEntity) {
+    if (denyIfReadOnly()) return
     viewModelScope.launch {
       runCatching { repository.updateReminder(reminder.copy(isDone = !reminder.isDone)) }
         .onFailure { showMessage(it.message ?: "تعذر تحديث التنبيه") }

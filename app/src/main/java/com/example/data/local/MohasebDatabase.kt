@@ -13,6 +13,7 @@ import com.example.data.model.InvoiceEntity
 import com.example.data.model.InvoiceItemEntity
 import com.example.data.model.JournalEntryEntity
 import com.example.data.model.ReminderEntity
+import com.example.data.model.UserEntity
 import com.example.data.model.ItemEntity
 import com.example.data.model.VoucherEntity
 import com.example.data.model.WarehouseEntity
@@ -35,9 +36,10 @@ import kotlinx.coroutines.CoroutineScope
     JournalEntryEntity::class,
     ReminderEntity::class,
     WarehouseStockEntity::class,
-    WarehouseOperationLineEntity::class
+    WarehouseOperationLineEntity::class,
+    UserEntity::class
   ],
-  version = 4,
+  version = 5,
   exportSchema = false
 )
 abstract class MohasebDatabase : RoomDatabase() {
@@ -80,6 +82,14 @@ abstract class MohasebDatabase : RoomDatabase() {
       }
     }
 
+    private val MIGRATION_4_5 = object : Migration(4, 5) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+          "CREATE TABLE IF NOT EXISTS app_users (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, pinHash TEXT NOT NULL, role TEXT NOT NULL)"
+        )
+      }
+    }
+
     @Volatile
     private var INSTANCE: MohasebDatabase? = null
 
@@ -91,7 +101,7 @@ abstract class MohasebDatabase : RoomDatabase() {
           "mohaseb_soft_db"
         )
           // Preserve existing accounting data and migrate schema changes explicitly.
-          .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+          .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
           .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
               super.onCreate(db)

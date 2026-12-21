@@ -13,6 +13,7 @@ import com.example.data.model.InvoiceEntity
 import com.example.data.model.InvoiceItemEntity
 import com.example.data.model.JournalEntryEntity
 import com.example.data.model.ReminderEntity
+import com.example.data.model.UserEntity
 import com.example.data.model.ItemEntity
 import com.example.data.model.VoucherEntity
 import com.example.data.model.WarehouseEntity
@@ -316,4 +317,20 @@ interface AccountingDao {
 
   @Query("SELECT * FROM warehouse_operations WHERE id = :id LIMIT 1")
   suspend fun getOperationById(id: Long): WarehouseOperationEntity?
+
+  // Users
+  @Query("SELECT * FROM app_users ORDER BY id ASC")
+  fun getAllUsers(): Flow<List<UserEntity>>
+
+  @Query("SELECT * FROM app_users WHERE name = :name LIMIT 1")
+  suspend fun getUserByName(name: String): UserEntity?
+
+  @Query("SELECT COUNT(*) FROM app_users WHERE role = 'ADMIN'")
+  suspend fun countAdmins(): Int
+
+  @Insert(onConflict = OnConflictStrategy.ABORT)
+  suspend fun insertUser(user: UserEntity): Long
+
+  @Delete
+  suspend fun deleteUser(user: UserEntity)
 }

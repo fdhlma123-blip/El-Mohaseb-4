@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import com.example.ui.util.ScrollableDialogBody
+import com.example.ui.util.stringSetting
+import com.example.ui.util.LocalAppWindow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,83 +90,16 @@ fun DashboardScreen(
   var showAboutDialog by remember { mutableStateOf(false) }
   var showRestoreConfirmDialog by remember { mutableStateOf(false) }
 
-  ModalNavigationDrawer(
-    drawerState = drawerState,
-    drawerContent = {
-      MohasebDrawerContent(
-        onAccountsClick = {
-          scope.launch { drawerState.close() }
-          onNavigateToAccounts()
-        },
-        onSettingsClick = {
-          scope.launch { drawerState.close() }
-          onNavigateToSettings()
-        },
-        onBackupClick = {
-          scope.launch { drawerState.close() }
-          onBackupRequested()
-        },
-        onRestoreClick = {
-          scope.launch { drawerState.close() }
-          showRestoreConfirmDialog = true
-        },
-        onDriveClick = {
-          scope.launch { drawerState.close() }
-          viewModel.showMessage("اختر Google Drive من قائمة المواقع في نافذة الحفظ")
-          onBackupRequested()
-        },
-        onSupportClick = {
-          scope.launch { drawerState.close() }
-          viewModel.showMessage("خدمة العملاء: support@mohasebsoft.com")
-        },
-        onAboutClick = {
-          scope.launch { drawerState.close() }
-          showAboutDialog = true
-        },
-        onExitClick = {
-          scope.launch { drawerState.close() }
-          onExitRequested()
-        }
-      )
-    }
-  ) {
-    Scaffold(
-      topBar = {
-        MohasebTopBar(
-          title = "محاسب سوفت",
-          onMenuClick = { scope.launch { drawerState.open() } },
-          onNotificationClick = onNavigateToNotifications,
-          onShareClick = { viewModel.showMessage("رابط التطبيق: mohaseb-soft.apk") }
-        )
-      },
-      bottomBar = {
-        DashboardBottomBar(
-          currentWarehouse = activeWarehouse,
-          onWarehouseClick = { showSwitchWarehouseDialog = true },
-          onYouTubeClick = { viewModel.showMessage("فتح الشروحات التعليمية على يوتيوب") },
-          onRefreshClick = {
-            viewModel.showMessage("تم تحديث البيانات وقاعدة البيانات المحلية")
-          }
-        )
-      },
-      snackbarHost = { SnackbarHost(snackbarHostState) },
-      containerColor = Color(0xFFF4F7FB)
-    ) { innerPadding ->
-      Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(innerPadding),
-        contentAlignment = Alignment.TopCenter
-      ) {
-        Column(
-          modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 620.dp)
-            .verticalScroll(rememberScrollState()),
-          horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-          // Quick Action Grid (Sales, Purchases, Vouchers, Accounts)
-          DashboardGrid(
+  val window = LocalAppWindow.current
+  val context = LocalContext.current
+  val settingsState by viewModel.allSettings.collectAsState()
+  val remindersState by viewModel.allReminders.collectAsState()
+  val pendingReminders = remindersState.count { !it.isDone }
+  val tutorialUrl = settingsState.stringSetting("tutorial_url")
+  val supportPhone = settingsState.stringSetting("company_phone")
+
+  val gridContent: @Composable () -> Unit = {
+    DashboardGrid(
           onSalesListClick = onNavigateToSales,
           onNewSaleClick = onNavigateToNewSale,
           onPurchasesListClick = onNavigateToPurchases,
@@ -165,11 +107,9 @@ fun DashboardScreen(
           onVouchersClick = onNavigateToVouchers,
           onAccountsClick = onNavigateToAccounts
         )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // 5 Expandable Accordion sections matching video
-        DashboardAccordions(
+  }
+  val accordionContent: @Composable () -> Unit = {
+    DashboardAccordions(
           onWarehouseOpClick = { op ->
             if (op == "إضافة مخزن") {
               showAddWarehouseDialog = true
@@ -202,10 +142,140 @@ fun DashboardScreen(
             onNavigateToReports(op)
           }
         )
+  }
 
-        Spacer(modifier = Modifier.height(16.dp))
+  val drawerContent: @Composable () -> Unit = {
+      MohasebDrawerContent(
+        onAccountsClick = {
+          scope.launch { drawerState.close() }
+          onNavigateToAccounts()
+        },
+        onSettingsClick = {
+          scope.launch { drawerState.close() }
+          onNavigateToSettings()
+        },
+        onBackupClick = {
+          scope.launch { drawerState.close() }
+          onBackupRequested()
+        },
+        onRestoreClick = {
+          scope.launch { drawerState.close() }
+          showRestoreConfirmDialog = true
+        },
+        onDriveClick = {
+          scope.launch { drawerState.close() }
+          viewModel.showMessage("اختر Google Drive من قائمة المواقع في نافذة الحفظ")
+          onBackupRequested()
+        },
+        onSupportClick = {
+          scope.launch { drawerState.close() }
+          if (supportPhone.isBlank()) {
+            viewModel.showMessage("أضف رقم الدعم من الإعدادات > البيانات الشخصية والشركة")
+          } else {
+            runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + supportPhone))) }
+              .onFailure { viewModel.showMessage("تعذر فتح تطبيق الاتصال") }
+          }
+        },
+        onAboutClick = {
+          scope.launch { drawerState.close() }
+          showAboutDialog = true
+        },
+        onExitClick = {
+          scope.launch { drawerState.close() }
+          onExitRequested()
+        }
+      )
+  }
+
+  val mainContent: @Composable () -> Unit = {
+    Scaffold(
+      topBar = {
+        MohasebTopBar(
+          title = "محاسب سوفت",
+          badgeCount = pendingReminders,
+          showMenu = !window.isExpanded,
+          onMenuClick = { scope.launch { drawerState.open() } },
+          onNotificationClick = onNavigateToNotifications,
+          onShareClick = {
+            val send = Intent(Intent.ACTION_SEND).apply {
+              type = "text/plain"
+              putExtra(Intent.EXTRA_TEXT, "تطبيق المحاسب لإدارة المبيعات والمشتريات والمخزون والحسابات")
+            }
+            runCatching { context.startActivity(Intent.createChooser(send, "مشاركة التطبيق")) }
+              .onFailure { viewModel.showMessage("تعذر فتح قائمة المشاركة") }
+          }
+        )
+      },
+      bottomBar = {
+        DashboardBottomBar(
+          currentWarehouse = activeWarehouse,
+          onWarehouseClick = { showSwitchWarehouseDialog = true },
+          onYouTubeClick = {
+            if (tutorialUrl.isBlank()) {
+              viewModel.showMessage("أضف رابط الشروحات من الإعدادات > رابط الشروحات")
+            } else {
+              runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(tutorialUrl))) }
+                .onFailure { viewModel.showMessage("تعذر فتح الرابط") }
+            }
+          },
+          onRefreshClick = {
+            viewModel.showMessage("البيانات تتحدّث تلقائيًا بعد كل عملية")
+          }
+        )
+      },
+      snackbarHost = { SnackbarHost(snackbarHostState) },
+      containerColor = Color(0xFFF4F7FB)
+    ) { innerPadding ->
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .padding(innerPadding),
+        contentAlignment = Alignment.TopCenter
+      ) {
+        if (window.isWide) {
+          // Tablets / foldables / landscape: quick actions and menus side by side.
+          Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            Column(
+              modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+            ) { gridContent() }
+            Column(
+              modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+            ) {
+              accordionContent()
+              Spacer(modifier = Modifier.height(16.dp))
+            }
+          }
+        } else {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+          ) {
+            gridContent()
+            Spacer(modifier = Modifier.height(4.dp))
+            accordionContent()
+            Spacer(modifier = Modifier.height(16.dp))
+          }
         }
       }
+    }
+  }
+
+  if (window.isExpanded) {
+    Row(modifier = Modifier.fillMaxSize()) {
+      Box(modifier = Modifier.width(300.dp).fillMaxHeight()) { drawerContent() }
+      Box(modifier = Modifier.weight(1f).fillMaxHeight()) { mainContent() }
+    }
+  } else {
+    ModalNavigationDrawer(
+      drawerState = drawerState,
+      drawerContent = { drawerContent() }
+    ) {
+      mainContent()
     }
   }
 
@@ -218,7 +288,7 @@ fun DashboardScreen(
     AlertDialog(
       onDismissRequest = { showAddWarehouseDialog = false },
       title = { Text("إضافة فرع / مخزن", fontWeight = FontWeight.Bold) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           OutlinedTextField(
             value = warehouseName,
@@ -243,7 +313,7 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxWidth()
           )
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -273,7 +343,7 @@ fun DashboardScreen(
     AlertDialog(
       onDismissRequest = { showYearEndClosingDialog = false },
       title = { Text("إغلاق سنوي حتى $closingDate", fontWeight = FontWeight.Bold) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           Text("• عليك بعمل نسخة احتياطية قبل الإقفال.", fontSize = 13.sp)
           Text("• تأكد من مطابقة الجرد اليدوي مع المخزون المتبقي.", fontSize = 13.sp)
@@ -281,7 +351,7 @@ fun DashboardScreen(
           Text("• لن يتم السماح بإضافة فاتورة أو قيد للسنة المقفلة بعد الإغلاق.", fontSize = 13.sp)
           Text("• أرصدة الحسابات والمخزون تبقى كما هي وتُرحَّل تلقائيًا للسنة الجديدة.", fontSize = 13.sp)
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -307,7 +377,7 @@ fun DashboardScreen(
     AlertDialog(
       onDismissRequest = { showSwitchWarehouseDialog = false },
       title = { Text("اختر المخزن النشط", fontWeight = FontWeight.Bold) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           warehouses.forEach { wh ->
             TextButton(
@@ -324,7 +394,7 @@ fun DashboardScreen(
             }
           }
         }
-      },
+      }},
       confirmButton = {
         TextButton(onClick = { showSwitchWarehouseDialog = false }) {
           Text("إغلاق")
@@ -338,7 +408,7 @@ fun DashboardScreen(
     AlertDialog(
       onDismissRequest = { showRestoreConfirmDialog = false },
       title = { Text("استرجاع نسخة احتياطية", fontWeight = FontWeight.Bold) },
-      text = { Text("سيتم استبدال جميع البيانات الحالية ببيانات النسخة المختارة ثم يُعاد تشغيل التطبيق. هل تريد المتابعة؟") },
+      text = { ScrollableDialogBody { Text("سيتم استبدال جميع البيانات الحالية ببيانات النسخة المختارة ثم يُعاد تشغيل التطبيق. هل تريد المتابعة؟") }},
       confirmButton = {
         TextButton(onClick = {
           showRestoreConfirmDialog = false
@@ -354,11 +424,11 @@ fun DashboardScreen(
     AlertDialog(
       onDismissRequest = { showAboutDialog = false },
       title = { Text("محاسب سوفت - الإصدار 1.0", fontWeight = FontWeight.Bold) },
-      text = {
+      text = { ScrollableDialogBody {
         Text(
           "نظام شامل ومتكامل لإدارة الحسابات، نقاط البيع، والمخازن، متوافق مع كافة الأجهزة ويعمل محلياً بأمان تام."
         )
-      },
+      }},
       confirmButton = {
         TextButton(onClick = { showAboutDialog = false }) {
           Text("حسناً")

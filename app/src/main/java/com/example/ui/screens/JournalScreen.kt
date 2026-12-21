@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.util.ScrollableDialogBody
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,7 +168,7 @@ fun JournalScreen(
       title = {
         Text(if (currentType == "OPENING") "قيد إفتتاحي جديد" else "قيد يومي جديد", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue)
       },
-      text = {
+      text = { ScrollableDialogBody {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Box {
             OutlinedButton(onClick = { debitMenu = true }, modifier = Modifier.fillMaxWidth()) {
@@ -213,7 +214,7 @@ fun JournalScreen(
             modifier = Modifier.fillMaxWidth()
           )
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -237,7 +238,7 @@ fun JournalScreen(
     AlertDialog(
       onDismissRequest = { entryToDelete = null },
       title = { Text("حذف القيد", fontWeight = FontWeight.Bold) },
-      text = { Text("هل تريد حذف القيد #${entry.entryNumber}؟ سيتم عكس أثره على رصيدي الحسابين.") },
+      text = { ScrollableDialogBody { Text("هل تريد حذف القيد #${entry.entryNumber}؟ سيتم عكس أثره على رصيدي الحسابين.") }},
       confirmButton = {
         TextButton(onClick = {
           viewModel.deleteJournalEntry(entry) { entryToDelete = null }

@@ -375,6 +375,18 @@ object ListTables {
     list.map { listOf(it.operationType + " #" + it.operationNumber, it.warehouseName, it.date, it.totalItems.toString(), money(it.totalCost)) }
   )
 
+  fun voucherDocument(v: VoucherEntity): ReportTable = ReportTable(
+    (if (v.type == "RECEIPT") "سند قبض" else "سند صرف") + " #" + v.voucherNumber,
+    listOf("البند", "القيمة"),
+    listOf(
+      listOf("الحساب", v.accountName),
+      listOf("المبلغ", money(v.amount) + " " + v.currency),
+      listOf("التاريخ", v.date),
+      listOf("البيان", v.statement.ifBlank { "-" })
+    ),
+    headerNote = v.date
+  )
+
   fun invoiceDocument(inv: InvoiceEntity, lines: List<InvoiceItemEntity>): ReportTable {
     val net = inv.subtotal - inv.discount + inv.tax + inv.otherFees
     val kind = when (inv.type) {

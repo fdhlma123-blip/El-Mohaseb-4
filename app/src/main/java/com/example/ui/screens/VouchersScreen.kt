@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.util.toPlainText
+import com.example.ui.util.ShareHelper
+import com.example.ui.util.ScrollableDialogBody
 import com.example.ui.util.ListTables
 import com.example.ui.util.rememberExportActions
 import androidx.compose.foundation.background
@@ -79,6 +82,7 @@ fun VouchersScreen(
 ) {
   val vouchers by viewModel.allVouchers.collectAsState()
   val exports = rememberExportActions(viewModel)
+  val context = androidx.compose.ui.platform.LocalContext.current
   val accounts by viewModel.allAccounts.collectAsState()
 
   var selectedTab by remember { mutableIntStateOf(0) } // 0: All, 1: Receipt (قبض), 2: Payment (صرف)
@@ -436,7 +440,7 @@ fun VouchersScreen(
     AlertDialog(
       onDismissRequest = { showSaveConfirmDialog = false },
       title = { Text("حفظ", fontWeight = FontWeight.Bold) },
-      text = { Text("هل تريد حفظ السند نهائياً وتحديث أرصدة الحساب؟") },
+      text = { ScrollableDialogBody { Text("هل تريد حفظ السند نهائياً وتحديث أرصدة الحساب؟") }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -476,7 +480,7 @@ fun VouchersScreen(
           color = MohasebPrimaryBlue
         )
       },
-      text = {
+      text = { ScrollableDialogBody {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text("الحساب: ${v.accountName}", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
           Text(
@@ -489,7 +493,7 @@ fun VouchersScreen(
           if (v.statement.isNotBlank()) Text("البيان: ${v.statement}", fontSize = 12.5.sp)
           if (v.notes.isNotBlank()) Text("ملاحظات: ${v.notes}", fontSize = 12.sp, color = Color.Gray)
         }
-      },
+      }},
       confirmButton = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Button(
@@ -518,8 +522,13 @@ fun VouchersScreen(
         }
       },
       dismissButton = {
-        TextButton(onClick = { selectedVoucherForDetails = null }) {
-          Text("إغلاق")
+        Row {
+          TextButton(onClick = { exports.print(ListTables.voucherDocument(v)) }) { Text("طباعة") }
+          TextButton(onClick = {
+            val doc = ListTables.voucherDocument(v)
+            if (!ShareHelper.shareText(context, doc.title, doc.toPlainText())) viewModel.showMessage("تعذر فتح قائمة المشاركة")
+          }) { Text("مشاركة") }
+          TextButton(onClick = { selectedVoucherForDetails = null }) { Text("إغلاق") }
         }
       }
     )
@@ -535,7 +544,7 @@ fun VouchersScreen(
     AlertDialog(
       onDismissRequest = { voucherToEdit = null },
       title = { Text("تعديل السند #${targetV.voucherNumber}", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           OutlinedTextField(
             value = editAccount,
@@ -565,7 +574,7 @@ fun VouchersScreen(
             modifier = Modifier.fillMaxWidth()
           )
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -600,7 +609,7 @@ fun VouchersScreen(
     AlertDialog(
       onDismissRequest = { voucherToDelete = null },
       title = { Text("تأكيد حذف السند", fontWeight = FontWeight.Bold, color = Color(0xFFC62828)) },
-      text = { Text("هل تريد حذف السند رقم #${v.voucherNumber} بمبلغ %,.0f ر.ي؟ سيتم استرجاع الرصيد للحساب.".format(v.amount)) },
+      text = { ScrollableDialogBody { Text("هل تريد حذف السند رقم #${v.voucherNumber} بمبلغ %,.0f ر.ي؟ سيتم استرجاع الرصيد للحساب.".format(v.amount)) }},
       confirmButton = {
         Button(
           onClick = {

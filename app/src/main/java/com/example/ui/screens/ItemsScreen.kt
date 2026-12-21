@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.util.ScrollableDialogBody
 import com.example.ui.util.listSetting
 import com.example.ui.util.SuggestionRow
 import com.example.ui.util.DEFAULT_UNITS
@@ -276,7 +277,7 @@ fun ItemsScreen(
     AlertDialog(
       onDismissRequest = { showAddDialog = false },
       title = { Text("إضافة صنف جديد", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           if (errorMessage != null) {
             Text(errorMessage!!, color = Color.Red, fontSize = 12.sp)
@@ -339,7 +340,7 @@ fun ItemsScreen(
             )
           }
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -383,7 +384,7 @@ fun ItemsScreen(
     AlertDialog(
       onDismissRequest = { selectedItemForDetails = null },
       title = { Text(itm.name, fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text("كود الصنف: ${itm.code}", fontSize = 13.sp)
           Text("المجموعة: ${itm.category} • الوحدة: ${itm.unit}", fontSize = 13.sp)
@@ -397,7 +398,7 @@ fun ItemsScreen(
           )
           Text("إجمالي قيمة المخزون: %,.0f ر.ي".format(valuation), fontSize = 12.5.sp, color = Color.Gray)
         }
-      },
+      }},
       confirmButton = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Button(
@@ -446,7 +447,7 @@ fun ItemsScreen(
     AlertDialog(
       onDismissRequest = { itemToEdit = null },
       title = { Text("تعديل بيانات الصنف", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           if (editError != null) {
             Text(editError!!, color = Color.Red, fontSize = 12.sp)
@@ -507,7 +508,7 @@ fun ItemsScreen(
             modifier = Modifier.fillMaxWidth()
           )
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -550,7 +551,7 @@ fun ItemsScreen(
     AlertDialog(
       onDismissRequest = { itemToDelete = null },
       title = { Text("تأكيد الحذف", fontWeight = FontWeight.Bold, color = Color(0xFFC62828)) },
-      text = { Text("هل أنت متأكد من حذف الصنف \"${itm.name}\" بشكل نهائي؟") },
+      text = { ScrollableDialogBody { Text("هل أنت متأكد من حذف الصنف \"${itm.name}\" بشكل نهائي؟") }},
       confirmButton = {
         Button(
           onClick = {

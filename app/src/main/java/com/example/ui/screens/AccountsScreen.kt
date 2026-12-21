@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.example.ui.util.toPlainText
+import com.example.ui.util.ShareHelper
+import com.example.ui.util.ReportData
+import com.example.ui.util.ReportBuilders
+import com.example.ui.util.ScrollableDialogBody
 import com.example.ui.util.ListTables
 import com.example.ui.util.rememberExportActions
 import androidx.compose.foundation.background
@@ -69,6 +74,10 @@ fun AccountsScreen(
 ) {
   val accounts by viewModel.allAccounts.collectAsState()
   val exports = rememberExportActions(viewModel)
+  val context = androidx.compose.ui.platform.LocalContext.current
+  val allInvoicesForStatement by viewModel.allInvoices.collectAsState()
+  val allVouchersForStatement by viewModel.allVouchers.collectAsState()
+  val allJournalForStatement by viewModel.allJournalEntries.collectAsState()
   var showAddDialog by remember { mutableStateOf(false) }
   var selectedAccountForDetails by remember { mutableStateOf<AccountEntity?>(null) }
   var accountToEdit by remember { mutableStateOf<AccountEntity?>(null) }
@@ -285,7 +294,7 @@ fun AccountsScreen(
     AlertDialog(
       onDismissRequest = { showAddDialog = false },
       title = { Text("إضافة حساب", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           OutlinedTextField(
             value = name,
@@ -337,7 +346,7 @@ fun AccountsScreen(
             Text("إشعار واتساب", fontSize = 12.sp)
           }
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -381,7 +390,7 @@ fun AccountsScreen(
           color = MohasebPrimaryBlue
         )
       },
-      text = {
+      text = { ScrollableDialogBody {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text("التصنيف: ${acc.parentCategory}", fontSize = 13.sp)
           Text(
@@ -401,8 +410,38 @@ fun AccountsScreen(
             fontSize = 12.sp,
             color = Color.Gray
           )
+          val statement = ReportBuilders.accountStatement(
+            ReportData(
+              invoices = allInvoicesForStatement, invoiceItems = emptyList(), items = emptyList(),
+              accounts = accounts, vouchers = allVouchersForStatement, journal = allJournalForStatement,
+              currencies = emptyList(), today = viewModel.todayFormatted
+            ),
+            acc.name
+          )
+          val message = "السلام عليكم ${acc.name}\nرصيدك الحالي: %,.2f".format(acc.balance)
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = {
+              if (acc.phone.isBlank()) viewModel.showMessage("لا يوجد رقم هاتف مسجل لهذا الحساب")
+              else if (!ShareHelper.dial(context, acc.phone)) viewModel.showMessage("تعذر فتح تطبيق الاتصال")
+            }) { Text("اتصال", fontSize = 12.sp) }
+            TextButton(onClick = {
+              if (acc.phone.isBlank()) viewModel.showMessage("لا يوجد رقم هاتف مسجل لهذا الحساب")
+              else if (!ShareHelper.sms(context, acc.phone, message)) viewModel.showMessage("تعذر فتح تطبيق الرسائل")
+            }) { Text("رسالة", fontSize = 12.sp) }
+            TextButton(onClick = {
+              if (acc.phone.isBlank()) viewModel.showMessage("لا يوجد رقم هاتف مسجل لهذا الحساب")
+              else if (!ShareHelper.whatsApp(context, acc.phone, message)) viewModel.showMessage("تعذر فتح واتساب")
+            }) { Text("واتساب", fontSize = 12.sp) }
+          }
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = { exports.pdf(statement) }) { Text("كشف PDF", fontSize = 12.sp) }
+            TextButton(onClick = { exports.excel(statement) }) { Text("كشف Excel", fontSize = 12.sp) }
+            TextButton(onClick = {
+              if (!ShareHelper.shareText(context, statement.title, statement.toPlainText())) viewModel.showMessage("تعذر فتح قائمة المشاركة")
+            }) { Text("مشاركة", fontSize = 12.sp) }
+          }
         }
-      },
+      }},
       confirmButton = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Button(
@@ -452,7 +491,7 @@ fun AccountsScreen(
     AlertDialog(
       onDismissRequest = { accountToEdit = null },
       title = { Text("تعديل بيانات الحساب", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           OutlinedTextField(
             value = name,
@@ -501,7 +540,7 @@ fun AccountsScreen(
             Text("إشعار واتساب", fontSize = 12.sp)
           }
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -540,7 +579,7 @@ fun AccountsScreen(
     AlertDialog(
       onDismissRequest = { accountToDelete = null },
       title = { Text("تأكيد الحذف", fontWeight = FontWeight.Bold, color = Color(0xFFC62828)) },
-      text = { Text("هل أنت متأكد من حذف الحساب \"${acc.name}\" بشكل نهائي من قاعدة البيانات؟") },
+      text = { ScrollableDialogBody { Text("هل أنت متأكد من حذف الحساب \"${acc.name}\" بشكل نهائي من قاعدة البيانات؟") }},
       confirmButton = {
         Button(
           onClick = {

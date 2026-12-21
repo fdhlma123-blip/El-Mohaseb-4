@@ -12,6 +12,7 @@ import com.example.data.model.InvoiceItemEntity
 import com.example.data.model.ItemEntity
 import com.example.data.model.JournalEntryEntity
 import com.example.data.model.VoucherEntity
+import com.example.data.model.UserEntity
 import com.example.data.model.WarehouseEntity
 import com.example.data.model.WarehouseOperationEntity
 import com.example.data.repository.OperationLineRequest
@@ -325,5 +326,25 @@ class AccountingDatabaseTest {
     assertEquals(15.0, dao.getItemById(itemId)!!.currentStock, 0.001)
     assertEquals(50.0, dao.getAccountByName("عميل تعديل")!!.balance, 0.001)
     assertEquals(15.0, dao.getWarehouseQty(itemId, "المخزن الرئيسي")!!, 0.001)
+  }
+
+  @Test
+  fun testUsersRequireAnAdminAndKeepTheLastOne() = runBlocking {
+    // The first user must be an administrator.
+    val firstNonAdmin = runCatching {
+      repository.addUser(UserEntity(name = "محاسب", pinHash = "h", role = "ACCOUNTANT"))
+    }
+    assertTrue(firstNonAdmin.isFailure)
+
+    val adminId = repository.addUser(UserEntity(name = "المدير", pinHash = "h", role = "ADMIN"))
+    repository.addUser(UserEntity(name = "محاسب", pinHash = "h", role = "ACCOUNTANT"))
+
+    val duplicate = runCatching { repository.addUser(UserEntity(name = "محاسب", pinHash = "h", role = "VIEWER")) }
+    assertTrue(duplicate.isFailure)
+
+    // The only administrator cannot be removed.
+    val lastAdmin = runCatching { repository.deleteUser(UserEntity(id = adminId, name = "المدير", pinHash = "h", role = "ADMIN")) }
+    assertTrue(lastAdmin.isFailure)
+    assertEquals(2, repository.allUsers.first().size)
   }
 }

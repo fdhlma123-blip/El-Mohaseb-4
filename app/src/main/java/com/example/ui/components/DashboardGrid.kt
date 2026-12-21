@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -137,7 +138,7 @@ fun QuickGridCard(
     Surface(
       modifier = Modifier
         .weight(1f)
-        .height(76.dp)
+        .heightIn(min = 76.dp)
         .shadow(4.dp, RoundedCornerShape(14.dp))
         .clip(RoundedCornerShape(14.dp))
         .border(1.5.dp, Color(0xFF80DEEA), RoundedCornerShape(14.dp))

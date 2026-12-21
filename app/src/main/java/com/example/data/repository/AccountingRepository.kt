@@ -10,6 +10,7 @@ import com.example.data.model.InvoiceEntity
 import com.example.data.model.InvoiceItemEntity
 import com.example.data.model.JournalEntryEntity
 import com.example.data.model.ReminderEntity
+import com.example.data.model.UserEntity
 import com.example.data.model.WarehouseOperationLineEntity
 import com.example.data.model.WarehouseStockEntity
 import com.example.data.model.ItemEntity
@@ -590,6 +591,26 @@ class AccountingRepository(
     dao.updateReminder(reminder)
   }
   suspend fun deleteReminder(reminder: ReminderEntity) = dao.deleteReminder(reminder)
+
+  // Users and roles
+  val allUsers: Flow<List<UserEntity>> = dao.getAllUsers()
+
+  suspend fun addUser(user: UserEntity): Long {
+    require(user.name.isNotBlank()) { "اسم المستخدم مطلوب" }
+    require(user.role in listOf("ADMIN", "ACCOUNTANT", "VIEWER")) { "الدور غير صحيح" }
+    require(user.pinHash.isNotBlank()) { "الرمز السري مطلوب" }
+    require(dao.getUserByName(user.name.trim()) == null) { "يوجد مستخدم بالاسم نفسه" }
+    // The very first user must be an administrator, otherwise nobody could manage the others.
+    if (dao.countAdmins() == 0) require(user.role == "ADMIN") { "أول مستخدم يجب أن يكون مديرًا" }
+    return dao.insertUser(user.copy(name = user.name.trim()))
+  }
+
+  suspend fun deleteUser(user: UserEntity) {
+    if (user.role == "ADMIN") {
+      require(dao.countAdmins() > 1) { "لا يمكن حذف آخر مدير في النظام" }
+    }
+    dao.deleteUser(user)
+  }
 }
 
 /** One requested line of a stock operation (see [AccountingRepository.createStockOperation]). */

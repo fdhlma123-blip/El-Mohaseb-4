@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.util.toPlainText
+import com.example.ui.util.ShareHelper
+import com.example.ui.util.ScrollableDialogBody
 import com.example.ui.util.ListTables
 import com.example.ui.util.rememberExportActions
 import androidx.compose.foundation.background
@@ -81,6 +84,7 @@ fun InvoicesListScreen(
   }
   val invoices by viewModel.allInvoices.collectAsState()
   val exports = rememberExportActions(viewModel)
+  val context = androidx.compose.ui.platform.LocalContext.current
   val filteredInvoices = invoices.filter { it.type == invoiceType }
 
   var showMenu by remember { mutableStateOf(false) }
@@ -345,7 +349,7 @@ fun InvoicesListScreen(
     AlertDialog(
       onDismissRequest = { showDateFilterDialog = false },
       title = { Text("بحث وتصفية الفواتير", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           OutlinedTextField(
             value = searchTemp,
@@ -363,7 +367,7 @@ fun InvoicesListScreen(
             modifier = Modifier.fillMaxWidth()
           )
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -416,7 +420,7 @@ fun InvoicesListScreen(
           )
         }
       },
-      text = {
+      text = { ScrollableDialogBody {
         Column(modifier = Modifier.fillMaxWidth()) {
           Text("الطرف: ${inv.partyName}", fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
           Text("التاريخ: ${inv.date} • المخزن: ${inv.warehouseName}", fontSize = 12.sp, color = Color.Gray)
@@ -458,7 +462,7 @@ fun InvoicesListScreen(
             }
           }
         }
-      },
+      }},
       confirmButton = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Button(
@@ -470,6 +474,16 @@ fun InvoicesListScreen(
             Icon(Icons.Default.Print, contentDescription = "طباعة", modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(4.dp))
             Text("طباعة")
+          }
+
+          Button(
+            onClick = {
+              val doc = ListTables.invoiceDocument(inv, lineItems)
+              if (!ShareHelper.shareText(context, doc.title, doc.toPlainText())) viewModel.showMessage("تعذر فتح قائمة المشاركة")
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A1B9A))
+          ) {
+            Text("مشاركة")
           }
 
           Button(
@@ -508,7 +522,7 @@ fun InvoicesListScreen(
     AlertDialog(
       onDismissRequest = { invoiceToDelete = null },
       title = { Text("تأكيد حذف الفاتورة", fontWeight = FontWeight.Bold, color = Color(0xFFC62828)) },
-      text = { Text("هل تريد حذف الفاتورة #${inv.invoiceNumber} بشكل نهائي؟ سيتم استرجاع كميات المخزون وتحديث أرصدة الحساب.") },
+      text = { ScrollableDialogBody { Text("هل تريد حذف الفاتورة #${inv.invoiceNumber} بشكل نهائي؟ سيتم استرجاع كميات المخزون وتحديث أرصدة الحساب.") }},
       confirmButton = {
         Button(
           onClick = {

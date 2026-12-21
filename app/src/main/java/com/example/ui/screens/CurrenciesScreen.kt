@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.util.ScrollableDialogBody
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -175,7 +176,7 @@ fun CurrenciesScreen(
     AlertDialog(
       onDismissRequest = { showAddDialog = false },
       title = { Text("إضافة عملة جديدة", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           if (errorMsg != null) {
             Text(errorMsg!!, color = Color.Red, fontSize = 12.sp)
@@ -212,7 +213,7 @@ fun CurrenciesScreen(
             modifier = Modifier.fillMaxWidth()
           )
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -243,13 +244,13 @@ fun CurrenciesScreen(
     AlertDialog(
       onDismissRequest = { selectedCurrencyForDetails = null },
       title = { Text("${curr.name} (${curr.symbol})", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text("الفكة: ${curr.subUnit}", fontSize = 13.sp)
           Text("سعر الصرف: %,.2f".format(curr.exchangeRate), fontSize = 14.sp, fontWeight = FontWeight.Bold)
           Text("رمز العملة: ${curr.symbol}", fontSize = 13.sp, color = MohasebPrimaryBlue)
         }
-      },
+      }},
       confirmButton = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Button(
@@ -310,7 +311,7 @@ fun CurrenciesScreen(
     AlertDialog(
       onDismissRequest = { currencyToEdit = null },
       title = { Text("تعديل بيانات العملة", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           OutlinedTextField(
             value = name,
@@ -340,7 +341,7 @@ fun CurrenciesScreen(
             modifier = Modifier.fillMaxWidth()
           )
         }
-      },
+      }},
       confirmButton = {
         TextButton(
           onClick = {
@@ -375,7 +376,7 @@ fun CurrenciesScreen(
     AlertDialog(
       onDismissRequest = { currencyToDelete = null },
       title = { Text("تأكيد حذف العملة", fontWeight = FontWeight.Bold, color = Color(0xFFC62828)) },
-      text = { Text("هل تريد حذف العملة \"${curr.name}\" من قاعدة البيانات؟") },
+      text = { ScrollableDialogBody { Text("هل تريد حذف العملة \"${curr.name}\" من قاعدة البيانات؟") }},
       confirmButton = {
         Button(
           onClick = {

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.util.ScrollableDialogBody
 import com.example.ui.util.rememberExportActions
 import com.example.ui.util.DEFAULT_UNITS
 import com.example.ui.util.DEFAULT_CATEGORIES
@@ -93,7 +94,9 @@ fun SettingsScreen(
     SettingItem("الضريبة المضافة", Icons.Default.Tune),
     SettingItem("طباعة باركود الأصناف", Icons.Default.QrCode),
     SettingItem("خيارات الإشعارات", Icons.Default.Notifications),
+    SettingItem("حد تنبيه المخزون", Icons.Default.Notifications),
     SettingItem("خيارات أخرى ونقاط البيع", Icons.Default.DisplaySettings),
+    SettingItem("رابط الشروحات", Icons.Default.Star),
     SettingItem("تفعيل الإشتراك", Icons.Default.Star)
   )
 
@@ -150,7 +153,7 @@ fun SettingsScreen(
     AlertDialog(
       onDismissRequest = { showCompanyProfileDialog = false },
       title = { Text("البيانات الشخصية وبيانات المنشأة", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue) },
-      text = {
+      text = { ScrollableDialogBody {
         Column {
           OutlinedTextField(value = compName, onValueChange = { compName = it }, label = { Text("اسم المؤسسة / المتجر") }, modifier = Modifier.fillMaxWidth())
           Spacer(modifier = Modifier.height(8.dp))
@@ -160,7 +163,7 @@ fun SettingsScreen(
           Spacer(modifier = Modifier.height(8.dp))
           OutlinedTextField(value = compTax, onValueChange = { compTax = it }, label = { Text("الرقم الضريبي") }, modifier = Modifier.fillMaxWidth())
         }
-      },
+      }},
       confirmButton = {
         TextButton(onClick = {
           if (compName.isBlank()) {
@@ -202,11 +205,7 @@ fun SettingsScreen(
       onDismiss = closeDialog
     )
     "خيارات الأمان وكلمات المرور" -> SecurityDialog(savedSettings, viewModel, closeDialog)
-    "المستخدمين والصلاحيات" -> InfoDialog(
-      "المستخدمين والصلاحيات",
-      "التطبيق يعمل حاليًا بحساب واحد. لحماية البيانات فعّل الرمز السري من «خيارات الأمان وكلمات المرور». تعدد المستخدمين بصلاحيات منفصلة غير مفعّل في هذا الإصدار.",
-      closeDialog
-    )
+    "المستخدمين والصلاحيات" -> UsersDialog(viewModel, closeDialog)
     "التصنيفات" -> ListEditorDialog("التصنيفات", SettingKeys.CATEGORIES, DEFAULT_CATEGORIES, savedSettings, viewModel, closeDialog)
     "مجموعة الصنف" -> ListEditorDialog("مجموعات الأصناف", SettingKeys.GROUPS, emptyList(), savedSettings, viewModel, closeDialog)
     "وحدات القياس" -> ListEditorDialog("وحدات القياس", SettingKeys.UNITS, DEFAULT_UNITS, savedSettings, viewModel, closeDialog)
@@ -231,6 +230,28 @@ fun SettingsScreen(
     "خيارات أخرى ونقاط البيع" -> ToggleSettingDialog(
       "نقاط البيع", "جعل فاتورة البيع الجديدة نقدية افتراضيًا",
       SettingKeys.POS_DEFAULT_CASH, false, savedSettings, viewModel, closeDialog
+    )
+    "حد تنبيه المخزون" -> SimpleTextSettingDialog(
+      title = "حد تنبيه المخزون",
+      label = "نبّهني عندما تصل كمية الصنف إلى هذا الحد أو أقل",
+      key = "low_stock_threshold",
+      settings = savedSettings,
+      viewModel = viewModel,
+      keyboardType = KeyboardType.Decimal,
+      validate = { v ->
+        val n = if (v.isBlank()) 0.0 else v.replace(',', '.').toDoubleOrNull()
+        if (n == null || n < 0.0) "أدخل رقمًا صحيحًا غير سالب" else null
+      },
+      onDismiss = closeDialog
+    )
+    "رابط الشروحات" -> SimpleTextSettingDialog(
+      title = "رابط الشروحات",
+      label = "رابط فيديوهات أو صفحة الشروحات",
+      key = "tutorial_url",
+      settings = savedSettings,
+      viewModel = viewModel,
+      validate = { v -> if (v.isNotBlank() && !v.startsWith("http")) "يجب أن يبدأ الرابط بـ http أو https" else null },
+      onDismiss = closeDialog
     )
     "تفعيل الإشتراك" -> InfoDialog(
       "الاشتراك",
