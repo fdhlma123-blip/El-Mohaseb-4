@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import com.example.ui.util.LocalAppWindow
 import com.example.ui.util.PinLockScreen
@@ -160,9 +163,13 @@ fun MohasebAppNavigation(
     pin == null || users == null -> Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F7FB)))
     // Accounts exist: sign in with a user. Otherwise fall back to the optional single app PIN.
     users.isNotEmpty() && signedIn == null ->
-      UserLoginScreen(users = users, onLogin = { user, code -> viewModel.login(user, code) })
+      Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F7FB)).systemBarsPadding().imePadding()) {
+        UserLoginScreen(users = users, onLogin = { user, code -> viewModel.login(user, code) })
+      }
     users.isEmpty() && pin.isNotBlank() && !unlocked ->
-      PinLockScreen(expectedHash = pin, onUnlocked = { unlocked = true })
+      Box(modifier = Modifier.fillMaxSize().background(Color(0xFFF4F7FB)).systemBarsPadding().imePadding()) {
+        PinLockScreen(expectedHash = pin, onUnlocked = { unlocked = true })
+      }
     else -> MohasebAppContent(viewModel, onBackupRequested, onRestoreRequested, onExitRequested)
   }
 }
@@ -204,7 +211,10 @@ fun MohasebAppContent(
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(Color(0xFFF4F7FB)),
+      .background(Color(0xFFF4F7FB))
+      // Keep every screen (bottom bars, FABs) clear of the system navigation buttons and the keyboard.
+      .navigationBarsPadding()
+      .imePadding(),
     contentAlignment = Alignment.TopCenter
   ) {
     Box(
