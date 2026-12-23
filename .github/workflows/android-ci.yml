@@ -43,8 +43,32 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Run unit tests
-        run: gradle --no-daemon :app:testDebugUnitTest
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-android-all-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Run unit tests (retries on transient Robolectric download errors)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle --no-daemon :app:testDebugUnitTest; then
+              exit 0
+            fi
+            echo "Unit tests failed on attempt $attempt"
+            sleep 20
+          done
+          exit 1
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+          retention-days: 7
 
   build-debug-apk:
     name: Build and upload APK

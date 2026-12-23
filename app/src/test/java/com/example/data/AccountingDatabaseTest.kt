@@ -58,7 +58,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testAppSettingsPersistThroughRoom() = runBlocking {
+  fun testAppSettingsPersistThroughRoom(): Unit = runBlocking {
     repository.saveSettings(
       mapOf(
         "company_name" to "اختبار المنشأة",
@@ -70,7 +70,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testAccountCRUD() = runBlocking {
+  fun testAccountCRUD(): Unit = runBlocking {
     // 1. Create
     val id = repository.insertAccount(
       AccountEntity(
@@ -104,7 +104,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testItemStockAdjustmentOnInvoice() = runBlocking {
+  fun testItemStockAdjustmentOnInvoice(): Unit = runBlocking {
     // Insert test item with 20 in stock
     val itemId = repository.insertItem(
       ItemEntity(
@@ -154,7 +154,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testVoucherBalanceAdjustment() = runBlocking {
+  fun testVoucherBalanceAdjustment(): Unit = runBlocking {
     // Insert Customer Account with 10000 balance
     repository.insertAccount(
       AccountEntity(
@@ -194,7 +194,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testJournalEntryAdjustsBothAccountsAndCanBeReversed() = runBlocking {
+  fun testJournalEntryAdjustsBothAccountsAndCanBeReversed(): Unit = runBlocking {
     repository.insertAccount(AccountEntity(name = "الصندوق", parentCategory = "الصناديق", balance = 1000.0))
     repository.insertAccount(AccountEntity(name = "عميل قيد", parentCategory = "العملاء", balance = 500.0))
     val entry = JournalEntryEntity(
@@ -215,7 +215,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testQuotationDoesNotTouchStockOrBalances() = runBlocking {
+  fun testQuotationDoesNotTouchStockOrBalances(): Unit = runBlocking {
     val itemId = repository.insertItem(
       ItemEntity(code = "Q-1", name = "صنف عرض", costPrice = 10.0, sellingPrice = 20.0, currentStock = 7.0)
     )
@@ -236,7 +236,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testClosedPeriodRejectsOldPostings() = runBlocking {
+  fun testClosedPeriodRejectsOldPostings(): Unit = runBlocking {
     repository.insertAccount(AccountEntity(name = "الصندوق", parentCategory = "الصناديق"))
     repository.insertAccount(AccountEntity(name = "عميل", parentCategory = "العملاء"))
     repository.saveSettings(mapOf("closed_until" to "2025-12-31"))
@@ -251,7 +251,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testStockOperationsMoveQuantitiesBetweenWarehouses() = runBlocking {
+  fun testStockOperationsMoveQuantitiesBetweenWarehouses(): Unit = runBlocking {
     dao.insertWarehouse(WarehouseEntity(name = "مخزن الفرع"))
     val itemId = repository.insertItem(
       ItemEntity(code = "W-1", name = "صنف مخزني", costPrice = 5.0, sellingPrice = 9.0, currentStock = 10.0)
@@ -288,7 +288,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testInventoryCountSetsWarehouseQuantity() = runBlocking {
+  fun testInventoryCountSetsWarehouseQuantity(): Unit = runBlocking {
     val itemId = repository.insertItem(
       ItemEntity(code = "C-1", name = "صنف جرد", costPrice = 1.0, sellingPrice = 2.0, currentStock = 10.0)
     )
@@ -301,7 +301,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testUpdateInvoiceRecomputesStockAndBalance() = runBlocking {
+  fun testUpdateInvoiceRecomputesStockAndBalance(): Unit = runBlocking {
     repository.insertAccount(AccountEntity(name = "عميل تعديل", parentCategory = "العملاء"))
     val itemId = repository.insertItem(
       ItemEntity(code = "U-1", name = "صنف تعديل", costPrice = 5.0, sellingPrice = 10.0, currentStock = 20.0)
@@ -329,7 +329,7 @@ class AccountingDatabaseTest {
   }
 
   @Test
-  fun testUsersRequireAnAdminAndKeepTheLastOne() = runBlocking {
+  fun testUsersRequireAnAdminAndKeepTheLastOne(): Unit = runBlocking {
     // The first user must be an administrator.
     val firstNonAdmin = runCatching {
       repository.addUser(UserEntity(name = "محاسب", pinHash = "h", role = "ACCOUNTANT"))
