@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.components.CurrencySwipeSelector
+import com.example.ui.components.SearchablePickerDialog
+import com.example.ui.components.PickerField
+import com.example.ui.components.SwipeTabsPager
 import com.example.ui.util.ScrollableDialogBody
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -103,47 +107,53 @@ fun JournalScreen(
     containerColor = Color(0xFFF8FAFC)
   ) { padding ->
     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-      TabRow(selectedTabIndex = selectedTab, containerColor = Color.White, contentColor = MohasebPrimaryBlue) {
-        Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("قيد يومي", fontWeight = FontWeight.Bold) })
-        Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("قيد إفتتاحي", fontWeight = FontWeight.Bold) })
-      }
-
-      if (filtered.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-          Text("لا توجد قيود مسجلة", color = Color(0xFF64748B), fontSize = 14.sp)
-        }
-      } else {
-        LazyColumn(
-          modifier = Modifier.fillMaxSize().padding(12.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-          items(filtered) { entry ->
-            Card(
-              modifier = Modifier.fillMaxWidth(),
-              shape = RoundedCornerShape(10.dp),
-              colors = CardDefaults.cardColors(containerColor = Color.White)
-            ) {
-              Column(modifier = Modifier.padding(12.dp)) {
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically
-                ) {
-                  Text("قيد #${entry.entryNumber}", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue, fontSize = 13.5.sp)
-                  Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(entry.date, fontSize = 12.sp, color = Color(0xFF64748B))
-                    IconButton(onClick = { entryToDelete = entry }, modifier = Modifier.size(32.dp)) {
-                      Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color.Red, modifier = Modifier.size(18.dp))
+      SwipeTabsPager(
+        tabs = listOf(
+          "قيد يومي (${entries.count { it.entryType == "DAILY" }})",
+          "قيد إفتتاحي (${entries.count { it.entryType == "OPENING" }})"
+        ),
+        selectedIndex = selectedTab,
+        onSelected = { selectedTab = it },
+        modifier = Modifier.fillMaxSize()
+      ) { page ->
+        val pageEntries = entries.filter { it.entryType == (if (page == 1) "OPENING" else "DAILY") }
+        if (pageEntries.isEmpty()) {
+          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("لا توجد قيود مسجلة", color = Color(0xFF64748B), fontSize = 14.sp)
+          }
+        } else {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            items(pageEntries) { entry ->
+              Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+              ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                  ) {
+                    Text("قيد #${entry.entryNumber}", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue, fontSize = 13.5.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                      Text(entry.date, fontSize = 12.sp, color = Color(0xFF64748B))
+                      IconButton(onClick = { entryToDelete = entry }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Delete, contentDescription = "حذف", tint = Color.Red, modifier = Modifier.size(18.dp))
+                      }
                     }
                   }
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("من ح/ ${entry.debitAccount}  (مدين)", fontSize = 13.sp, color = Color(0xFF2E7D32))
-                Text("إلى ح/ ${entry.creditAccount}  (دائن)", fontSize = 13.sp, color = Color(0xFFC62828))
-                Spacer(modifier = Modifier.height(4.dp))
-                Text("%,.2f %s".format(entry.amount, entry.currency), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                if (entry.statement.isNotBlank()) {
-                  Text(entry.statement, fontSize = 12.sp, color = Color(0xFF475569))
+                  Spacer(modifier = Modifier.height(4.dp))
+                  Text("من ح/ ${entry.debitAccount}  (مدين)", fontSize = 13.sp, color = Color(0xFF2E7D32))
+                  Text("إلى ح/ ${entry.creditAccount}  (دائن)", fontSize = 13.sp, color = Color(0xFFC62828))
+                  Spacer(modifier = Modifier.height(4.dp))
+                  Text("%,.2f %s".format(entry.amount, entry.currency), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                  if (entry.statement.isNotBlank()) {
+                    Text(entry.statement, fontSize = 12.sp, color = Color(0xFF475569))
+                  }
                 }
               }
             }
@@ -168,28 +178,24 @@ fun JournalScreen(
       title = {
         Text(if (currentType == "OPENING") "قيد إفتتاحي جديد" else "قيد يومي جديد", fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue)
       },
-      text = { ScrollableDialogBody {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Box {
-            OutlinedButton(onClick = { debitMenu = true }, modifier = Modifier.fillMaxWidth()) {
-              Text(if (debit.isBlank()) "الحساب المدين *" else "مدين: $debit")
-            }
-            DropdownMenu(expanded = debitMenu, onDismissRequest = { debitMenu = false }) {
-              accounts.forEach { acc ->
-                DropdownMenuItem(text = { Text(acc.name) }, onClick = { debit = acc.name; debitMenu = false })
-              }
-            }
-          }
-          Box {
-            OutlinedButton(onClick = { creditMenu = true }, modifier = Modifier.fillMaxWidth()) {
-              Text(if (credit.isBlank()) "الحساب الدائن *" else "دائن: $credit")
-            }
-            DropdownMenu(expanded = creditMenu, onDismissRequest = { creditMenu = false }) {
-              accounts.forEach { acc ->
-                DropdownMenuItem(text = { Text(acc.name) }, onClick = { credit = acc.name; creditMenu = false })
-              }
-            }
-          }
+      text = {
+        ScrollableDialogBody {
+          CurrencySwipeSelector(currencies = currencies, selected = currency, onSelect = { currency = it })
+          Spacer(modifier = Modifier.height(10.dp))
+          PickerField(
+            label = "الحساب المدين *",
+            value = debit,
+            placeholder = "اضغط لاختيار الحساب المدين",
+            onClick = { debitMenu = true }
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          PickerField(
+            label = "الحساب الدائن *",
+            value = credit,
+            placeholder = "اضغط لاختيار الحساب الدائن",
+            onClick = { creditMenu = true }
+          )
+          Spacer(modifier = Modifier.height(8.dp))
           OutlinedTextField(
             value = amountText,
             onValueChange = { amountText = it },
@@ -197,24 +203,35 @@ fun JournalScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("input_journal_amount")
           )
-          Box {
-            OutlinedButton(onClick = { currencyMenu = true }, modifier = Modifier.fillMaxWidth()) {
-              Text("العملة: $currency")
-            }
-            DropdownMenu(expanded = currencyMenu, onDismissRequest = { currencyMenu = false }) {
-              currencies.forEach { c ->
-                DropdownMenuItem(text = { Text(c.name) }, onClick = { currency = c.name; currencyMenu = false })
-              }
-            }
-          }
+          Spacer(modifier = Modifier.height(8.dp))
           OutlinedTextField(
             value = statement,
             onValueChange = { statement = it },
             label = { Text("البيان") },
             modifier = Modifier.fillMaxWidth()
           )
+          if (debitMenu) {
+            SearchablePickerDialog(
+              title = "الحساب المدين",
+              items = accounts,
+              itemTitle = { it.name },
+              itemSubtitle = { it.parentCategory },
+              onPick = { debit = it.name; debitMenu = false },
+              onDismiss = { debitMenu = false }
+            )
+          }
+          if (creditMenu) {
+            SearchablePickerDialog(
+              title = "الحساب الدائن",
+              items = accounts,
+              itemTitle = { it.name },
+              itemSubtitle = { it.parentCategory },
+              onPick = { credit = it.name; creditMenu = false },
+              onDismiss = { creditMenu = false }
+            )
+          }
         }
-      }},
+      },
       confirmButton = {
         TextButton(
           onClick = {

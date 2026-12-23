@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.runtime.mutableIntStateOf
+import com.example.ui.components.SwipeTabsPager
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.PaddingValues
 import com.example.ui.util.toPlainText
 import com.example.ui.util.ShareHelper
 import com.example.ui.util.ScrollableDialogBody
@@ -91,6 +95,7 @@ fun InvoicesListScreen(
   var showDateFilterDialog by remember { mutableStateOf(false) }
   var searchQuery by remember { mutableStateOf("") }
   var dateQuery by remember { mutableStateOf("") }
+  var selectedInvoiceTab by remember { mutableIntStateOf(0) }
 
   var selectedInvoiceForDetails by remember { mutableStateOf<InvoiceEntity?>(null) }
   var invoiceToDelete by remember { mutableStateOf<InvoiceEntity?>(null) }
@@ -223,118 +228,109 @@ fun InvoicesListScreen(
         .fillMaxSize()
         .padding(padding)
     ) {
-      // Table Header Row matching video (00:08)
-      Surface(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(44.dp),
-        color = Color(0xFF0D47A1)
-      ) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text(
-            text = "رقم",
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            modifier = Modifier.weight(0.8f),
-            textAlign = TextAlign.Center
-          )
-          Text(
-            text = "التاريخ",
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            modifier = Modifier.weight(1.4f),
-            textAlign = TextAlign.Center
-          )
-          Text(
-            text = "الإسم",
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            modifier = Modifier.weight(2f),
-            textAlign = TextAlign.Center
-          )
-          Text(
-            text = "المبلغ",
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            modifier = Modifier.weight(1.3f),
-            textAlign = TextAlign.Center
-          )
-        }
-      }
-
-      if (displayedInvoices.isEmpty()) {
-        Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 56.dp),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(
-            text = "لا توجد فواتير مسجلة...",
-            color = Color(0xFF5C6BC0),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Medium
-          )
-        }
+      // Swipe left / right (or tap): all, cash, credit, returns
+      val invoiceTabs = if (invoiceType == "SALE" || invoiceType == "PURCHASE") {
+        listOf("الكل", "نقدي", "آجل", "مرتجع")
       } else {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-          items(displayedInvoices) { inv ->
-            val net = inv.subtotal - inv.discount + inv.tax + inv.otherFees
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                  selectedInvoiceForDetails = inv
+        listOf("الكل")
+      }
+      fun matchesTab(inv: InvoiceEntity, tab: Int): Boolean = when (tab) {
+        1 -> !inv.isCredit && !inv.isReturn
+        2 -> inv.isCredit && !inv.isReturn
+        3 -> inv.isReturn
+        else -> true
+      }
+      SwipeTabsPager(
+        tabs = invoiceTabs.mapIndexed { index, label ->
+          "$label (${displayedInvoices.count { matchesTab(it, index) }})"
+        },
+        selectedIndex = selectedInvoiceTab,
+        onSelected = { selectedInvoiceTab = it },
+        modifier = Modifier.fillMaxSize()
+      ) { page ->
+        val pageInvoices = displayedInvoices.filter { matchesTab(it, page) }
+        if (pageInvoices.isEmpty()) {
+          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+              text = "لا توجد فواتير مسجلة...",
+              color = Color(0xFF5C6BC0),
+              fontSize = 17.sp,
+              fontWeight = FontWeight.Medium
+            )
+          }
+        } else {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            items(pageInvoices) { inv ->
+              val net = inv.subtotal - inv.discount + inv.tax + inv.otherFees
+              val chipText = when {
+                inv.isReturn -> "مرتجع"
+                inv.isCredit -> "آجل"
+                else -> "نقدي"
+              }
+              val chipColor = when {
+                inv.isReturn -> Color(0xFFC62828)
+                inv.isCredit -> Color(0xFFEF6C00)
+                else -> Color(0xFF2E7D32)
+              }
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(Color.White)
+                  .clickable { selectedInvoiceForDetails = inv }
+                  .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    inv.partyName,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                  )
+                  Text(
+                    "فاتورة #${inv.invoiceNumber}  •  ${inv.date}",
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF64748B),
+                    maxLines = 1
+                  )
+                  if (inv.isCredit && !inv.isReturn && inv.remainingAmount > 0.0) {
+                    Text(
+                      "المتبقي: %,.0f".format(inv.remainingAmount),
+                      fontSize = 11.5.sp,
+                      color = Color(0xFFC62828),
+                      fontWeight = FontWeight.SemiBold
+                    )
+                  }
                 }
-                .padding(vertical = 12.dp, horizontal = 12.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Text(
-                text = inv.invoiceNumber,
-                fontSize = 13.sp,
-                color = Color(0xFF1E293B),
-                modifier = Modifier.weight(0.8f),
-                textAlign = TextAlign.Center,
-                maxLines = 1
-              )
-              Text(
-                text = inv.date,
-                fontSize = 12.sp,
-                color = Color(0xFF475569),
-                modifier = Modifier.weight(1.4f),
-                textAlign = TextAlign.Center,
-                maxLines = 1
-              )
-              Text(
-                text = inv.partyName,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF0F172A),
-                modifier = Modifier.weight(2f),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-              )
-              Text(
-                text = "%,.0f".format(net),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF0B60A8),
-                modifier = Modifier.weight(1.3f),
-                textAlign = TextAlign.Center,
-                maxLines = 1
-              )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                  Text(
+                    "%,.0f".format(net),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF0B60A8),
+                    maxLines = 1
+                  )
+                  Text(
+                    chipText,
+                    fontSize = 10.5.sp,
+                    color = chipColor,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                      .padding(top = 2.dp)
+                      .clip(CircleShape)
+                      .background(chipColor.copy(alpha = 0.12f))
+                      .padding(horizontal = 8.dp, vertical = 2.dp)
+                  )
+                }
+              }
             }
-            Divider(color = Color(0xFFE2E8F0), thickness = 0.8.dp)
           }
         }
       }

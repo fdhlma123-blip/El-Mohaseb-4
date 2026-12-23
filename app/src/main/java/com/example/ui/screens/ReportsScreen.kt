@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.Spacer
+import com.example.ui.components.SearchablePickerDialog
+import com.example.ui.components.PickerField
+import com.example.ui.components.SwipeTabsPager
 import com.example.ui.util.rememberExportActions
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Print
@@ -87,6 +91,7 @@ fun ReportsScreen(
   var selectedTab by remember { mutableIntStateOf(initialIndex) }
   var otherReport by remember { mutableStateOf<String?>(if (isOtherReport) initialReport else null) }
   var statementAccount by remember { mutableStateOf("") }
+  var showStatementPicker by remember { mutableStateOf(false) }
   val exports = rememberExportActions(viewModel)
   val warehousesList by viewModel.allWarehouses.collectAsState()
   val warehouseStockList by viewModel.allWarehouseStock.collectAsState()
@@ -158,48 +163,57 @@ fun ReportsScreen(
     containerColor = Color(0xFFF8FAFC)
   ) { padding ->
     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-      ScrollableTabRow(
-        selectedTabIndex = selectedTab,
-        containerColor = Color.White,
-        contentColor = MohasebPrimaryBlue,
-        edgePadding = 8.dp
-      ) {
-        reportTabs.forEachIndexed { index, title ->
-          Tab(
-            selected = selectedTab == index,
-            onClick = { selectedTab = index },
-            text = { Text(title, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
-          )
+      // Swipe left / right (or tap) between the report tabs
+      SwipeTabsPager(
+        tabs = reportTabs,
+        selectedIndex = selectedTab,
+        onSelected = { selectedTab = it },
+        modifier = Modifier.fillMaxSize()
+      ) { page ->
+        if (page < 4) {
+          val pageTable = when (page) {
+            0 -> ReportBuilders.itemMovements(data)
+            1 -> ReportBuilders.trialBalance(data)
+            2 -> ReportBuilders.incomeStatement(data)
+            else -> ReportBuilders.balanceSheet(data)
+          }
+          ReportTableView(pageTable)
+        } else if (otherReport == null) {
+          OtherReportsList(onSelect = { otherReport = it })
+        } else {
+          Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Text(otherReport.orEmpty(), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MohasebPrimaryBlue)
+              TextButton(onClick = { otherReport = null }) { Text("كل التقارير") }
+            }
+            if (otherReport == "حركة الحسابات") {
+              PickerField(
+                label = "الحساب",
+                value = statementAccount,
+                placeholder = "اختر الحساب",
+                onClick = { showStatementPicker = true },
+                modifier = Modifier.padding(horizontal = 12.dp)
+              )
+              Spacer(modifier = Modifier.height(6.dp))
+            }
+            ReportTableView(currentTable ?: ReportTable("", emptyList(), emptyList()))
+          }
         }
       }
 
-      if (selectedTab < 4) {
-        ReportTableView(currentTable ?: ReportTable("", emptyList(), emptyList()))
-      } else if (otherReport == null) {
-        OtherReportsList(onSelect = { otherReport = it })
-      } else {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-          Text(otherReport.orEmpty(), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = MohasebPrimaryBlue)
-          TextButton(onClick = { otherReport = null }) { Text("كل التقارير") }
-        }
-        if (otherReport == "حركة الحسابات") {
-          var menuOpen by remember { mutableStateOf(false) }
-          Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            OutlinedButton(onClick = { menuOpen = true }, modifier = Modifier.fillMaxWidth()) {
-              Text(if (statementAccount.isBlank()) "اختر الحساب" else statementAccount)
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-              accounts.forEach { acc ->
-                DropdownMenuItem(text = { Text(acc.name) }, onClick = { statementAccount = acc.name; menuOpen = false })
-              }
-            }
-          }
-        }
-        ReportTableView(currentTable ?: ReportTable("", emptyList(), emptyList()))
+      if (showStatementPicker) {
+        SearchablePickerDialog(
+          title = "اختيار الحساب",
+          items = accounts,
+          itemTitle = { it.name },
+          itemSubtitle = { it.parentCategory },
+          onPick = { statementAccount = it.name; showStatementPicker = false },
+          onDismiss = { showStatementPicker = false }
+        )
       }
     }
   }

@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.ui.components.SwipeTabsPager
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.PaddingValues
 import com.example.ui.util.ScrollableDialogBody
 import com.example.ui.util.listSetting
 import com.example.ui.util.SuggestionRow
@@ -80,6 +84,7 @@ fun ItemsScreen(
     savedSettings.listSetting(SettingKeys.GROUPS, emptyList())).distinct()
   val unitSuggestions = savedSettings.listSetting(SettingKeys.UNITS, DEFAULT_UNITS)
   var searchQuery by remember { mutableStateOf("") }
+  var selectedGroup by remember { mutableStateOf("الكل") }
   var showAddDialog by remember { mutableStateOf(false) }
   var selectedItemForDetails by remember { mutableStateOf<ItemEntity?>(null) }
   var itemToEdit by remember { mutableStateOf<ItemEntity?>(null) }
@@ -197,67 +202,83 @@ fun ItemsScreen(
         singleLine = true
       )
 
-      // Table Header Row matching video 02:19
-      Surface(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(42.dp),
-        color = Color(0xFF0F172A)
-      ) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text("إسم الصنف", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f))
-          Text("المجموعة", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-          Text("التكلفة", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-          Text("سعر البيع", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-          Text("المتاح", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-        }
-      }
-
-      if (filteredItems.isEmpty()) {
-        Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 56.dp),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(
-            text = "لا توجد أصناف مطابقة...",
-            color = Color(0xFF64748B),
-            fontSize = 16.sp
-          )
-        }
-      } else {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-          items(filteredItems) { itm ->
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                  selectedItemForDetails = itm
+      // Swipe left / right (or tap) to move between item groups
+      val groupTabs = listOf("الكل") + items.map { it.category.ifBlank { "عام" } }.distinct().sorted()
+      SwipeTabsPager(
+        tabs = groupTabs.map { group ->
+          "$group (${items.count { group == "الكل" || it.category.ifBlank { "عام" } == group }})"
+        },
+        selectedIndex = groupTabs.indexOf(selectedGroup).coerceAtLeast(0),
+        onSelected = { selectedGroup = groupTabs.getOrElse(it) { "الكل" } },
+        modifier = Modifier.fillMaxSize()
+      ) { page ->
+        val group = groupTabs.getOrElse(page) { "الكل" }
+        val pageItems = filteredItems.filter { group == "الكل" || it.category.ifBlank { "عام" } == group }
+        if (pageItems.isEmpty()) {
+          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("لا توجد أصناف مطابقة...", color = Color(0xFF64748B), fontSize = 16.sp)
+          }
+        } else {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            items(pageItems) { itm ->
+              val inStock = itm.currentStock > 0
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(Color.White)
+                  .clickable { selectedItemForDetails = itm }
+                  .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Box(
+                  modifier = Modifier
+                    .size(44.dp)
+                    .background(MohasebPrimaryBlue.copy(alpha = 0.12f), CircleShape),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Text(itm.name.take(1), color = MohasebPrimaryBlue, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 }
-                .padding(vertical = 12.dp, horizontal = 8.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Text(itm.name, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(2f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-              Text(itm.category, fontSize = 11.5.sp, color = Color(0xFF64748B), modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, maxLines = 1)
-              Text("%,.0f".format(itm.costPrice), fontSize = 11.5.sp, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, maxLines = 1)
-              Text("%,.0f".format(itm.sellingPrice), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, maxLines = 1)
-              Text(
-                text = "%.0f".format(itm.currentStock),
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (itm.currentStock > 0) Color(0xFF2E7D32) else Color(0xFFC62828),
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                maxLines = 1
-              )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    itm.name,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                  )
+                  Text(
+                    "كود ${itm.code}  •  ${itm.category.ifBlank { "عام" }}",
+                    fontSize = 11.sp,
+                    color = Color(0xFF64748B),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                  )
+                  Text(
+                    "تكلفة %,.0f  •  بيع %,.0f".format(itm.costPrice, itm.sellingPrice),
+                    fontSize = 11.5.sp,
+                    color = MohasebPrimaryBlue,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                  )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                  Text(
+                    "%,.0f".format(itm.currentStock),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (inStock) Color(0xFF2E7D32) else Color(0xFFC62828)
+                  )
+                  Text(itm.unit.ifBlank { "المتاح" }, fontSize = 10.sp, color = Color(0xFF94A3B8), maxLines = 1)
+                }
+              }
             }
-            Divider(color = Color(0xFFE2E8F0), thickness = 0.8.dp)
           }
         }
       }

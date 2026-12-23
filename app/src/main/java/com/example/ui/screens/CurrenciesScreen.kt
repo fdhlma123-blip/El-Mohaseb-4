@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.PaddingValues
 import com.example.ui.util.ScrollableDialogBody
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -116,50 +121,64 @@ fun CurrenciesScreen(
         .fillMaxSize()
         .padding(padding)
     ) {
-      // Table Header matching video 02:37
-      Surface(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(42.dp),
-        color = Color(0xFF0F172A)
+      LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
       ) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text("العملة", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f))
-          Text("الفكة", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-          Text("رمز العملة", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.3f), textAlign = TextAlign.Center)
-          Text("سعر الصرف", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.4f), textAlign = TextAlign.Center)
-        }
-      }
-
-      LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(currencies) { curr ->
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .clickable {
-                selectedCurrencyForDetails = curr
-              }
-              .padding(vertical = 14.dp, horizontal = 12.dp),
+              .clip(RoundedCornerShape(14.dp))
+              .background(Color.White)
+              .clickable { selectedCurrencyForDetails = curr }
+              .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Text(curr.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Text(curr.subUnit, fontSize = 12.sp, color = Color(0xFF64748B), modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, maxLines = 1)
-            Text(curr.symbol, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MohasebPrimaryBlue, modifier = Modifier.weight(1.3f), textAlign = TextAlign.Center, maxLines = 1)
-            Text(
-              text = if (curr.exchangeRate == 1.0) "1.00 (أساسي)" else "%,.2f".format(curr.exchangeRate),
-              fontSize = 12.5.sp,
-              fontWeight = FontWeight.Bold,
-              modifier = Modifier.weight(1.4f),
-              textAlign = TextAlign.Center,
-              maxLines = 1
-            )
+            Box(
+              modifier = Modifier.size(46.dp).background(MohasebPrimaryBlue.copy(alpha = 0.12f), CircleShape),
+              contentAlignment = Alignment.Center
+            ) {
+              Text(
+                curr.symbol.take(3),
+                color = MohasebPrimaryBlue,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                maxLines = 1
+              )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                curr.name,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+              )
+              Text(
+                if (curr.subUnit.isBlank()) "الرمز: " + curr.symbol else "الفكة: " + curr.subUnit + "  •  الرمز: " + curr.symbol,
+                fontSize = 11.5.sp,
+                color = Color(0xFF64748B),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+              )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+              Text(
+                if (curr.exchangeRate == 1.0) "1.00" else "%,.2f".format(curr.exchangeRate),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold
+              )
+              Text(
+                if (curr.exchangeRate == 1.0) "أساسية" else "سعر الصرف",
+                fontSize = 10.5.sp,
+                color = Color(0xFF94A3B8)
+              )
+            }
           }
-          Divider(color = Color(0xFFE2E8F0), thickness = 0.8.dp)
         }
       }
     }

@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.example.ui.components.SearchablePickerDialog
+import com.example.ui.components.PickerField
+import com.example.ui.components.SwipeTabsPager
 import com.example.ui.util.ScrollableDialogBody
 import com.example.data.repository.OperationLineRequest
 import com.example.data.model.ItemEntity
@@ -189,70 +193,69 @@ fun WarehouseOperationsScreen(
         .fillMaxSize()
         .padding(padding)
     ) {
-      TabRow(
-        selectedTabIndex = selectedTab,
-        containerColor = Color.White,
-        contentColor = MohasebPrimaryBlue
-      ) {
-        tabs.forEachIndexed { index, title ->
-          Tab(
-            selected = selectedTab == index,
-            onClick = { selectedTab = index },
-            text = { Text(title, fontWeight = FontWeight.SemiBold, fontSize = 12.sp) }
-          )
-        }
+      // Swipe left / right (or tap) between operation types
+      fun matchesOp(op: WarehouseOperationEntity, tab: Int): Boolean = when (tab) {
+        1 -> op.operationType.contains("توريد")
+        2 -> op.operationType.contains("صرف")
+        3 -> op.operationType.contains("تحويل")
+        4 -> op.operationType.contains("تسوية")
+        5 -> op.operationType.contains("جرد")
+        else -> true
       }
-
-      Surface(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(40.dp),
-        color = Color(0xFF0F172A)
-      ) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text("العملية", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.5f))
-          Text("المخزن", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.8f), textAlign = TextAlign.Center)
-          Text("التاريخ", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-          Text("التكلفة", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-        }
-      }
-
-      if (filteredOps.isEmpty()) {
-        Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 56.dp),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(
-            text = "لا توجد عمليات... اضغط (+) للإضافة",
-            color = Color(0xFF64748B),
-            fontSize = 16.sp
-          )
-        }
-      } else {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-          items(filteredOps) { op ->
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                  selectedOpForDetails = op
+      SwipeTabsPager(
+        tabs = tabs.mapIndexed { index, title -> "$title (${operations.count { matchesOp(it, index) }})" },
+        selectedIndex = selectedTab,
+        onSelected = { selectedTab = it },
+        modifier = Modifier.fillMaxSize()
+      ) { page ->
+        val pageOps = operations.filter { matchesOp(it, page) }
+        if (pageOps.isEmpty()) {
+          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+              text = "لا توجد عمليات... اضغط (+) للإضافة",
+              color = Color(0xFF64748B),
+              fontSize = 16.sp
+            )
+          }
+        } else {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            items(pageOps) { op ->
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(Color.White)
+                  .clickable { selectedOpForDetails = op }
+                  .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    op.operationType + " #" + op.operationNumber,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MohasebPrimaryBlue,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                  )
+                  Text(
+                    op.warehouseName + (if (op.targetWarehouseName.isNotBlank()) " ← " + op.targetWarehouseName else "") + "  •  " + op.date,
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF64748B),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                  )
                 }
-                .padding(vertical = 12.dp, horizontal = 12.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Text(op.operationType, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = MohasebPrimaryBlue, modifier = Modifier.weight(1.5f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-              Text(op.warehouseName, fontSize = 11.5.sp, color = Color(0xFF334155), modifier = Modifier.weight(1.8f), textAlign = TextAlign.Center, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-              Text(op.date, fontSize = 11.5.sp, color = Color(0xFF64748B), modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, maxLines = 1)
-              Text("%,.0f".format(op.totalCost), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, maxLines = 1)
+                Column(horizontalAlignment = Alignment.End) {
+                  Text("%,.0f".format(op.totalCost), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                  Text("${op.totalItems} صنف", fontSize = 10.5.sp, color = Color(0xFF94A3B8))
+                }
+              }
             }
-            Divider(color = Color(0xFFE2E8F0), thickness = 0.8.dp)
           }
         }
       }
@@ -303,28 +306,41 @@ fun WarehouseOperationsScreen(
           }
 
           Spacer(modifier = Modifier.height(8.dp))
-          Box {
-            OutlinedButton(onClick = { whMenu = true }, modifier = Modifier.fillMaxWidth()) {
-              Text("المخزن: $selectedWh")
-            }
-            DropdownMenu(expanded = whMenu, onDismissRequest = { whMenu = false }) {
-              warehouses.forEach { w ->
-                DropdownMenuItem(text = { Text(w.name) }, onClick = { selectedWh = w.name; whMenu = false })
-              }
-            }
+          PickerField(
+            label = "المخزن",
+            value = selectedWh,
+            onClick = { whMenu = true },
+            icon = Icons.Default.Add
+          )
+          if (whMenu) {
+            SearchablePickerDialog(
+              title = "اختيار المخزن",
+              items = warehouses,
+              itemTitle = { it.name },
+              itemSubtitle = { "" },
+              onPick = { selectedWh = it.name; whMenu = false },
+              onDismiss = { whMenu = false }
+            )
           }
 
           if (opType.contains("تحويل")) {
             Spacer(modifier = Modifier.height(6.dp))
-            Box {
-              OutlinedButton(onClick = { targetMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (targetWh.isBlank()) "إلى مخزن *" else "إلى مخزن: $targetWh")
-              }
-              DropdownMenu(expanded = targetMenu, onDismissRequest = { targetMenu = false }) {
-                warehouses.filter { it.name != selectedWh }.forEach { w ->
-                  DropdownMenuItem(text = { Text(w.name) }, onClick = { targetWh = w.name; targetMenu = false })
-                }
-              }
+            PickerField(
+              label = "إلى مخزن *",
+              value = targetWh,
+              placeholder = "اختر المخزن الهدف",
+              onClick = { targetMenu = true },
+              icon = Icons.Default.Add
+            )
+            if (targetMenu) {
+              SearchablePickerDialog(
+                title = "المخزن الهدف",
+                items = warehouses.filter { it.name != selectedWh },
+                itemTitle = { it.name },
+                itemSubtitle = { "" },
+                onPick = { targetWh = it.name; targetMenu = false },
+                onDismiss = { targetMenu = false }
+              )
             }
           }
 
@@ -361,19 +377,19 @@ fun WarehouseOperationsScreen(
               }
             }
           }
-          Box {
-            OutlinedButton(onClick = { itemMenu = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-              Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-              Text(" إضافة صنف")
-            }
-            DropdownMenu(expanded = itemMenu, onDismissRequest = { itemMenu = false }) {
-              allItems.filter { candidate -> lineItems.none { it.first.id == candidate.id } }.forEach { item ->
-                DropdownMenuItem(
-                  text = { Text("${item.name} (${item.code})") },
-                  onClick = { lineItems.add(item to ""); itemMenu = false }
-                )
-              }
-            }
+          OutlinedButton(onClick = { itemMenu = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(" إضافة صنف")
+          }
+          if (itemMenu) {
+            SearchablePickerDialog(
+              title = "اختيار صنف",
+              items = allItems.filter { candidate -> lineItems.none { it.first.id == candidate.id } },
+              itemTitle = { it.name },
+              itemSubtitle = { "كود ${it.code}  •  المتاح %,.0f".format(it.currentStock) },
+              onPick = { lineItems.add(it to ""); itemMenu = false },
+              onDismiss = { itemMenu = false }
+            )
           }
 
           Spacer(modifier = Modifier.height(6.dp))

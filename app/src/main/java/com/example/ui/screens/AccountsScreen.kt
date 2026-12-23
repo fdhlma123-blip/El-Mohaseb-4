@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import com.example.ui.components.SwipeTabsPager
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.PaddingValues
 import com.example.ui.util.toPlainText
 import com.example.ui.util.ShareHelper
 import com.example.ui.util.ReportData
@@ -166,35 +169,6 @@ fun AccountsScreen(
         .fillMaxSize()
         .padding(padding)
     ) {
-      // Categories horizontal bar
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .background(Color.White)
-          .padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-      ) {
-        categories.forEach { cat ->
-          val isSel = cat == selectedCategory
-          Box(
-            modifier = Modifier
-              .background(
-                if (isSel) MohasebPrimaryBlue else Color(0xFFF1F5F9),
-                CircleShape
-              )
-              .clickable { selectedCategory = cat }
-              .padding(horizontal = 12.dp, vertical = 6.dp)
-          ) {
-            Text(
-              text = cat,
-              color = if (isSel) Color.White else Color(0xFF334155),
-              fontSize = 12.sp,
-              fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
-            )
-          }
-        }
-      }
-
       // Search bar
       OutlinedTextField(
         value = searchQuery,
@@ -208,72 +182,84 @@ fun AccountsScreen(
         singleLine = true
       )
 
-      // Table Header Row matching video 02:07
-      Surface(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(40.dp),
-        color = Color(0xFF0F172A)
-      ) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Text("الإسم", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(2f))
-          Text("التصنيف", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center)
-          Text("التلفون", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.3f), textAlign = TextAlign.Center)
-          Text("الرصيد", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1.3f), textAlign = TextAlign.Center)
+      // Swipe left / right (or tap) to move between account categories
+      SwipeTabsPager(
+        tabs = categories.map { cat ->
+          "$cat (${accounts.count { cat == "الكل" || it.parentCategory == cat }})"
+        },
+        selectedIndex = categories.indexOf(selectedCategory).coerceAtLeast(0),
+        onSelected = { selectedCategory = categories[it] },
+        modifier = Modifier.fillMaxSize()
+      ) { page ->
+        val cat = categories[page]
+        val pageAccounts = accounts.filter {
+          (cat == "الكل" || it.parentCategory == cat) &&
+            (searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true) || it.phone.contains(searchQuery))
         }
-      }
-
-      if (filteredAccounts.isEmpty()) {
-        Box(
-          modifier = Modifier
-            .fillMaxSize()
-            .padding(bottom = 56.dp),
-          contentAlignment = Alignment.Center
-        ) {
-          Text(
-            text = "لا توجد حسابات مطابقة...",
-            color = Color(0xFF64748B),
-            fontSize = 16.sp
-          )
-        }
-      } else {
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
-          items(filteredAccounts) { acc ->
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                  selectedAccountForDetails = acc
+        if (pageAccounts.isEmpty()) {
+          Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("لا توجد حسابات مطابقة...", color = Color(0xFF64748B), fontSize = 16.sp)
+          }
+        } else {
+          LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            items(pageAccounts) { acc ->
+              val tint = when (acc.parentCategory) {
+                "العملاء" -> Color(0xFF1565C0)
+                "الموردون" -> Color(0xFFEF6C00)
+                "الصناديق" -> Color(0xFF2E7D32)
+                "البنوك" -> Color(0xFF6A1B9A)
+                "مصروفات" -> Color(0xFFC62828)
+                else -> Color(0xFF546E7A)
+              }
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(Color.White)
+                  .clickable { selectedAccountForDetails = acc }
+                  .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Box(
+                  modifier = Modifier.size(44.dp).background(tint.copy(alpha = 0.14f), CircleShape),
+                  contentAlignment = Alignment.Center
+                ) {
+                  Text(acc.name.take(1), color = tint, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 }
-                .padding(vertical = 12.dp, horizontal = 12.dp),
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Text(
-                text = acc.name,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(2f),
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-              )
-              Text(acc.parentCategory, fontSize = 11.5.sp, color = Color(0xFF64748B), modifier = Modifier.weight(1.2f), textAlign = TextAlign.Center, maxLines = 1)
-              Text(acc.phone.ifBlank { "-" }, fontSize = 11.5.sp, modifier = Modifier.weight(1.3f), textAlign = TextAlign.Center, maxLines = 1)
-              Text(
-                text = "%,.0f".format(acc.balance),
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (acc.balance >= 0) Color(0xFF2E7D32) else Color(0xFFC62828),
-                modifier = Modifier.weight(1.3f),
-                textAlign = TextAlign.Center,
-                maxLines = 1
-              )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                  Text(
+                    acc.name,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                  )
+                  Text(
+                    acc.parentCategory + if (acc.phone.isBlank()) "" else "  •  " + acc.phone,
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF64748B),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                  )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                  Text(
+                    "%,.0f".format(acc.balance),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (acc.balance >= 0) Color(0xFF2E7D32) else Color(0xFFC62828),
+                    maxLines = 1
+                  )
+                  Text("الرصيد", fontSize = 10.sp, color = Color(0xFF94A3B8))
+                }
+              }
             }
-            Divider(color = Color(0xFFE2E8F0), thickness = 0.8.dp)
           }
         }
       }
